@@ -188,3 +188,19 @@ def test_backtest_all_with_stub_forecaster():
 
     limited = backtest_all(data, holdout=7, limit=2, forecaster=flat_mean)
     assert len(limited) == 2
+
+
+def test_plot_mape_distribution_writes_png(tmp_path):
+    pytest.importorskip("matplotlib")
+    from forecast import plot_mape_distribution
+
+    results = pd.DataFrame({"prophet_mape": [10.0, 12.5, 20.0], "seasonal_naive_mape": [22.0, 25.0, 40.0]})
+    out = plot_mape_distribution(results, tmp_path / "charts" / "mape.png")
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_plot_mape_distribution_rejects_missing_columns(tmp_path):
+    from forecast import plot_mape_distribution
+
+    with pytest.raises(ValueError, match="seasonal_naive_mape"):
+        plot_mape_distribution(pd.DataFrame({"prophet_mape": [1.0]}), tmp_path / "x.png")

@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-11-27._
+_Last updated by the weekly review routine: 2026-11-29._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -63,16 +63,23 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       **500/500**, median MAPE 13.2% vs 25.1%; the store 1/item 1 row matches `baseline_comparison.csv` exactly.
       README updated. Tests: 15 passed with Prophet; ruff and mypy clean. (2026-11-27)
 
+- [x] `plot_mape_distribution(results, path, bins=30)` in `forecast.py`: overlaid Prophet vs seasonal-naive MAPE
+      histograms with dashed median lines (shared bin edges so bars line up; raises `ValueError` on missing columns).
+      `scripts/plot_mape.py` renders `outputs/backtest_mape_distribution.png` from the CSV (no Prophet needed); the chart
+      is embedded in the README's baseline section. Worst-series finding: Prophet's 5 worst series are all among the
+      20 lowest-volume series (~13–17 sales/day vs median 50); Spearman ρ(volume, MAPE) = −0.93 across all 500.
+      2 new tests. Tests: 14 passed, 3 skipped (no Prophet); ruff and mypy clean. (2026-11-29)
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
       Takes ~5 minutes: review the diff on GitHub, then merge.
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Plot the MAPE distribution from `outputs/backtest_mape.csv`.** Next learning goal: add
-      `plot_mape_distribution(results, path)` to `forecast.py` (two overlaid histograms, Prophet vs seasonal naive,
-      matplotlib `Agg` like `plot_forecast`), a `tests/` check that it writes a PNG, and embed the chart under the
-      "Does Prophet Beat a Simple Baseline?" README section. Then look at the 5 worst Prophet series
-      (max MAPE 31.2%) and write one sentence on what they have in common (low-volume items?).
+- [ ] **Add a scale-free error metric next to MAPE.** Next learning goal, following from the finding above: MAPE
+      punishes low-volume series. Add `wape(actual, predicted)` (sum of |errors| / sum of actuals) or `mase` (error
+      scaled by the seasonal-naive in-sample error) to `forecast.py` with a hand-computed unit test, add the column to
+      `backtest_all`'s output, and check whether the volume–error correlation drops. Re-running all 500 series needs
+      Prophet (a few minutes); use `--limit 50` first.
 
 ## Housekeeping
 - [ ] Decide whether the 17 MB `data/train.csv` stays in git (or `.gitignore` it and add a download note)

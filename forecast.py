@@ -257,3 +257,50 @@ def plot_components(model: Prophet, forecast: pd.DataFrame, path: str | Path) ->
     fig.savefig(out, dpi=120)
     plt.close(fig)
     return out
+
+
+def plot_mape_distribution(results: pd.DataFrame, path: str | Path, bins: int = 30) -> Path:
+    """Save overlaid histograms of per-series MAPE for Prophet vs the seasonal-naive baseline.
+
+    Args:
+        results: Output of :func:`backtest_all` (or ``outputs/backtest_mape.csv``), with
+            ``prophet_mape`` and ``seasonal_naive_mape`` columns.
+        path: Where to write the PNG; parent folders are created if needed.
+        bins: Number of histogram bins, shared by both models so the bars line up.
+
+    Returns:
+        The path the chart was written to.
+    """
+    missing = {"prophet_mape", "seasonal_naive_mape"} - set(results.columns)
+    if missing:
+        raise ValueError(f"results is missing columns: {sorted(missing)}")
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    prophet = results["prophet_mape"].astype(float)
+    naive = results["seasonal_naive_mape"].astype(float)
+    lo = float(min(prophet.min(), naive.min()))
+    hi = float(max(prophet.max(), naive.max()))
+    edges = [lo + (hi - lo) * i / bins for i in range(bins + 1)] if hi > lo else bins
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    for values, label, color in (
+        (prophet, "Prophet", "tab:blue"),
+        (naive, "Seasonal naive", "tab:orange"),
+    ):
+        ax.hist(values, bins=edges, alpha=0.6, color=color, label=f"{label} (median {values.median():.1f}%)")
+        ax.axvline(values.median(), color=color, lw=1.5, ls="--")
+    ax.set_xlabel("MAPE on 90-day holdout (%)")
+    ax.set_ylabel("Number of store-item series")
+    ax.set_title(f"Backtest error across {len(results)} series (lower is better)")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    return out

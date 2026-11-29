@@ -128,6 +128,14 @@ Prophet roughly halves the baseline's error on every series tested. Reproduce wi
 `python scripts/backtest_all.py` (a few minutes; add `--limit N` for a quick subset), which writes
 `outputs/backtest_mape.csv`.
 
+![Histogram of per-series MAPE: Prophet clusters around 13%, seasonal naive around 25%](outputs/backtest_mape_distribution.png)
+
+The two distributions barely overlap. Prophet's worst series (store 7 / item 27, 31.2%) is still better than the
+baseline's median. Prophet's five worst series are all among the 20 lowest-volume series (about 13 to 17 sales/day
+vs a median of 50), and across all 500 series lower volume goes with higher MAPE (Spearman ρ = −0.93): a small
+absolute miss is a large percentage error when daily sales are small. Regenerate the chart with
+`python scripts/plot_mape.py` (reads the CSV, no Prophet needed).
+
 ---
 
 ## 🛠️ Tools & Libraries Used  
@@ -152,7 +160,8 @@ smart-inventory-forecasting/
 ├── scripts/
 │   ├── backtest_all.py          # the same backtest on all 500 series
 │   ├── compare_baseline.py      # Prophet vs seasonal-naive backtest
-│   └── plot_forecasts.py        # renders the forecast charts in outputs/
+│   ├── plot_forecasts.py        # renders the forecast charts in outputs/
+│   └── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
 ├── tests/
 │   └── test_forecast.py
 ├── data/
@@ -162,6 +171,7 @@ smart-inventory-forecasting/
 │   └── sample_submission.csv
 ├── outputs/
 │   ├── backtest_mape.csv
+│   ├── backtest_mape_distribution.png
 │   ├── baseline_comparison.csv
 │   ├── Brake Pads_forecast.csv
 │   ├── product_demand_summary.csv
