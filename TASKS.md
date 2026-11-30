@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-11-29._
+_Last updated by the weekly review routine: 2026-11-30._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -70,16 +70,26 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       20 lowest-volume series (~13–17 sales/day vs median 50); Spearman ρ(volume, MAPE) = −0.93 across all 500.
       2 new tests. Tests: 14 passed, 3 skipped (no Prophet); ruff and mypy clean. (2026-11-29)
 
+- [x] `wape(actual, predicted)` in `forecast.py` (sum of |errors| / sum of actuals × 100; raises on all-zero actuals).
+      `backtest_mape` and `backtest_baseline_mape` now share `_model_holdout` / `_baseline_holdout`, so `backtest_all`
+      scores each forecast once and adds `prophet_wape` and `seasonal_naive_wape` columns. 3 new tests (hand-computed
+      value, volume weighting vs MAPE, all-zero error) plus WAPE checks in the `backtest_all` stub test. Re-ran all 500
+      series: MAPE columns identical to the previous CSV; Prophet wins 500/500 on WAPE too (median 12.2% vs 22.0%).
+      **Finding:** the volume–error correlation does *not* drop (Spearman ρ = −0.93 for both MAPE and WAPE), so
+      low-volume series really are harder relative to their size, not just penalised by MAPE. README updated.
+      Tests: 20 passed with Prophet; ruff and mypy clean. (2026-11-30)
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
       Takes ~5 minutes: review the diff on GitHub, then merge.
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Add a scale-free error metric next to MAPE.** Next learning goal, following from the finding above: MAPE
-      punishes low-volume series. Add `wape(actual, predicted)` (sum of |errors| / sum of actuals) or `mase` (error
-      scaled by the seasonal-naive in-sample error) to `forecast.py` with a hand-computed unit test, add the column to
-      `backtest_all`'s output, and check whether the volume–error correlation drops. Re-running all 500 series needs
-      Prophet (a few minutes); use `--limit 50` first.
+- [ ] **Check the low-volume finding against a noise floor.** Next learning goal: if daily sales are roughly
+      Poisson, the best possible relative error for a series with mean μ is about 1/√μ. Add
+      `poisson_noise_floor(mean_sales)` (or compute it in a script), add it as a column next to `prophet_wape`, and plot
+      WAPE vs the floor for all 500 series. If Prophet sits close to the floor on low-volume series, there is little
+      left to gain there. Works from the committed CSV + `data/train.csv`, so Prophet isn't needed.
+- [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
 
 ## Housekeeping
 - [ ] Decide whether the 17 MB `data/train.csv` stays in git (or `.gitignore` it and add a download note)

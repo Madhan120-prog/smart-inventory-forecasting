@@ -112,10 +112,33 @@ def mape(actual: pd.Series, predicted: pd.Series) -> float:
     return float(((actual[mask] - predicted[mask]).abs() / actual[mask].abs()).mean() * 100)
 
 
+def wape(actual: pd.Series, predicted: pd.Series) -> float:
+    """Weighted absolute percentage error (%): ``sum(|actual - predicted|) / sum(|actual|) * 100``.
+
+    Unlike :func:`mape`, each day is weighted by its volume, so a few low-sales days can't
+    blow the score up. It also handles zero-sales days without dropping them.
+    """
+    total = float(actual.abs().sum())
+    if total == 0:
+        raise ValueError("wape is undefined when every actual value is zero")
+    return float((actual - predicted).abs().sum() / total * 100)
+
+
 def holdout_split(df: pd.DataFrame, holdout: int = 90) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Split a dated series into (train, test), reserving the last ``holdout`` rows for testing."""
     ordered = df.sort_values("date").reset_index(drop=True)
     return ordered.iloc[:-holdout], ordered.iloc[-holdout:]
+
+
+def _model_holdout(
+    df: pd.DataFrame, holdout: int, forecaster: Forecaster | None
+) -> tuple[pd.Series, pd.Series]:
+    """Return (actual, predicted) for the last ``holdout`` days using ``forecaster``."""
+    train, test = holdout_split(df, holdout)
+    fit = forecaster or fit_forecast
+    forecast = fit(train, holdout)
+    predicted = forecast.tail(holdout)["yhat"].reset_index(drop=True)
+    return test["sales"].reset_index(drop=True), predicted
 
 
 def backtest_mape(df: pd.DataFrame, holdout: int = 90, forecaster: Forecaster | None = None) -> float:
@@ -123,11 +146,7 @@ def backtest_mape(df: pd.DataFrame, holdout: int = 90, forecaster: Forecaster | 
 
     ``forecaster`` defaults to :func:`fit_forecast` (Prophet); tests pass a cheap stand-in.
     """
-    train, test = holdout_split(df, holdout)
-    fit = forecaster or fit_forecast
-    forecast = fit(train, holdout)
-    predicted = forecast.tail(holdout)["yhat"].reset_index(drop=True)
-    return mape(test["sales"].reset_index(drop=True), predicted)
+    return mape(*_model_holdout(df, holdout, forecaster))
 
 
 def seasonal_naive_forecast(history: pd.Series, periods: int, season: int = 7) -> pd.Series:
@@ -143,11 +162,16 @@ def seasonal_naive_forecast(history: pd.Series, periods: int, season: int = 7) -
     return pd.Series(values, name="yhat", dtype=float)
 
 
-def backtest_baseline_mape(df: pd.DataFrame, holdout: int = 90, season: int = 7) -> float:
-    """Seasonal-naive counterpart of ``backtest_mape`` (no Prophet needed)."""
+def _baseline_holdout(df: pd.DataFrame, holdout: int, season: int) -> tuple[pd.Series, pd.Series]:
+    """Return (actual, predicted) for the last ``holdout`` days using the seasonal-naive baseline."""
     train, test = holdout_split(df, holdout)
     predicted = seasonal_naive_forecast(train["sales"], periods=holdout, season=season)
-    return mape(test["sales"].reset_index(drop=True), predicted)
+    return test["sales"].reset_index(drop=True), predicted
+
+
+def backtest_baseline_mape(df: pd.DataFrame, holdout: int = 90, season: int = 7) -> float:
+    """Seasonal-naive counterpart of ``backtest_mape`` (no Prophet needed)."""
+    return mape(*_baseline_holdout(df, holdout, season))
 
 
 def backtest_all(
@@ -168,7 +192,8 @@ def backtest_all(
 
     Returns:
         One row per series: ``store``, ``item``, ``prophet_mape``, ``seasonal_naive_mape``,
-        ``winner`` (the layout of ``outputs/baseline_comparison.csv``).
+        ``prophet_wape``, ``seasonal_naive_wape`` and ``winner`` (decided on MAPE, as in
+        ``outputs/baseline_comparison.csv``).
     """
     pairs = data[["store", "item"]].drop_duplicates().sort_values(["store", "item"])
     if limit is not None:
@@ -176,18 +201,24 @@ def backtest_all(
     rows = []
     for store, item in pairs.itertuples(index=False):
         series = select_series(data, int(store), int(item))
-        model_mape = backtest_mape(series, holdout=holdout, forecaster=forecaster)
-        baseline_mape = backtest_baseline_mape(series, holdout=holdout, season=season)
+        model_actual, model_pred = _model_holdout(series, holdout, forecaster)
+        base_actual, base_pred = _baseline_holdout(series, holdout, season)
+        model_mape = mape(model_actual, model_pred)
+        baseline_mape = mape(base_actual, base_pred)
         rows.append(
             {
                 "store": int(store),
                 "item": int(item),
                 "prophet_mape": round(model_mape, 2),
                 "seasonal_naive_mape": round(baseline_mape, 2),
+                "prophet_wape": round(wape(model_actual, model_pred), 2),
+                "seasonal_naive_wape": round(wape(base_actual, base_pred), 2),
                 "winner": "prophet" if model_mape < baseline_mape else "seasonal_naive",
             }
         )
-    columns = ["store", "item", "prophet_mape", "seasonal_naive_mape", "winner"]
+    columns = [
+        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape", "winner",
+    ]
     return pd.DataFrame(rows, columns=columns)
 
 

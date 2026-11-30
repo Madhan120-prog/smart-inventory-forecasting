@@ -3,7 +3,7 @@
 Usage:
     python scripts/backtest_all.py [--holdout 90] [--limit N]
 
-Writes outputs/backtest_mape.csv (one row per series) and prints a win count.
+Writes outputs/backtest_mape.csv (one row per series, MAPE and WAPE) and prints a win count.
 """
 from __future__ import annotations
 
@@ -37,7 +37,8 @@ def main() -> None:
     wins = int((result["winner"] == "prophet").sum())
     print(f"wrote {out.relative_to(ROOT)}")
     print(f"Prophet beats seasonal naive on {wins} of {len(result)} series")
-    print(result[["prophet_mape", "seasonal_naive_mape"]].describe().round(2).to_string())
+    metrics = ["prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape"]
+    print(result[metrics].describe().round(2).to_string())
 
 
 if __name__ == "__main__":

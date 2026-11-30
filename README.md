@@ -104,7 +104,7 @@ pip install -r requirements.txt
 pytest                      # unit tests for forecast.py (Prophet test skips if not installed)
 jupyter notebook notebooks/ # open the forecasting notebooks
 ```
-Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`).
+Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`, `wape`).
 
 ---
 
@@ -132,9 +132,15 @@ Prophet roughly halves the baseline's error on every series tested. Reproduce wi
 
 The two distributions barely overlap. Prophet's worst series (store 7 / item 27, 31.2%) is still better than the
 baseline's median. Prophet's five worst series are all among the 20 lowest-volume series (about 13 to 17 sales/day
-vs a median of 50), and across all 500 series lower volume goes with higher MAPE (Spearman ρ = −0.93): a small
-absolute miss is a large percentage error when daily sales are small. Regenerate the chart with
-`python scripts/plot_mape.py` (reads the CSV, no Prophet needed).
+vs a median of 50), and across all 500 series lower volume goes with higher MAPE (Spearman ρ = −0.93).
+Regenerate the chart with `python scripts/plot_mape.py` (reads the CSV, no Prophet needed).
+
+**Is that just MAPE being unfair to small numbers?** No. `backtest_mape.csv` also has WAPE (total absolute error
+divided by total sales, so each day counts by its volume and zero-sales days don't break it). Prophet still wins
+500/500 on WAPE, with a median of **12.2%** vs **22.0%**, and WAPE is just as tied to volume as MAPE is
+(ρ = −0.93 for Prophet, −0.71 for the baseline). So the low-volume series are harder to forecast relative to
+their size. The metric isn't exaggerating that. This is what you'd expect if daily sales behave roughly like
+counts, where noise as a share of the mean shrinks as volume grows.
 
 ---
 

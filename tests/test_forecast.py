@@ -37,6 +37,32 @@ def test_mape_ignores_zero_actuals():
     assert mape(actual, predicted) == pytest.approx(10.0)
 
 
+def test_wape_hand_computed():
+    from forecast import wape
+
+    actual = pd.Series([100.0, 0.0, 50.0])
+    predicted = pd.Series([110.0, 5.0, 45.0])
+    # |errors| = 10 + 5 + 5 = 20; total actual = 150; 20 / 150 = 13.33%. The zero day still counts.
+    assert wape(actual, predicted) == pytest.approx(40 / 3)
+
+
+def test_wape_weights_by_volume_unlike_mape():
+    from forecast import wape
+
+    # One low-volume day with a big relative miss: MAPE is dominated by it, WAPE is not.
+    actual = pd.Series([2.0, 100.0, 100.0])
+    predicted = pd.Series([6.0, 100.0, 100.0])
+    assert mape(actual, predicted) == pytest.approx(200 / 3)
+    assert wape(actual, predicted) == pytest.approx(4 / 202 * 100)
+
+
+def test_wape_all_zero_actuals_raises():
+    from forecast import wape
+
+    with pytest.raises(ValueError):
+        wape(pd.Series([0.0, 0.0]), pd.Series([1.0, 2.0]))
+
+
 def test_holdout_split_keeps_last_rows_for_test():
     from forecast import holdout_split
 
@@ -179,12 +205,17 @@ def test_backtest_all_with_stub_forecaster():
         return pd.DataFrame({"yhat": list(history["sales"]) + future})
 
     result = backtest_all(data, holdout=7, forecaster=flat_mean)
-    assert list(result.columns) == ["store", "item", "prophet_mape", "seasonal_naive_mape", "winner"]
+    assert list(result.columns) == [
+        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape", "winner",
+    ]
     assert list(zip(result["store"], result["item"])) == [(1, 1), (1, 2), (2, 1), (2, 2)]
     # Seasonal naive is exact on a perfectly weekly series, so it beats the flat mean everywhere.
     assert (result["seasonal_naive_mape"] == 0).all()
     assert (result["prophet_mape"] > 0).all()
     assert (result["winner"] == "seasonal_naive").all()
+    # WAPE is scale-free: flat mean misses by 24/112 of volume on every series, whatever the scale.
+    assert (result["seasonal_naive_wape"] == 0).all()
+    assert result["prophet_wape"].tolist() == [21.43] * 4
 
     limited = backtest_all(data, holdout=7, limit=2, forecaster=flat_mean)
     assert len(limited) == 2
