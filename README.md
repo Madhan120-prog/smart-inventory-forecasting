@@ -104,7 +104,8 @@ pip install -r requirements.txt
 pytest                      # unit tests for forecast.py (Prophet test skips if not installed)
 jupyter notebook notebooks/ # open the forecasting notebooks
 ```
-Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`, `wape`).
+Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`, `wape`,
+`poisson_wape_floor`, `add_noise_floor`).
 
 ---
 
@@ -142,6 +143,20 @@ divided by total sales, so each day counts by its volume and zero-sales days don
 their size. The metric isn't exaggerating that. This is what you'd expect if daily sales behave roughly like
 counts, where noise as a share of the mean shrinks as volume grows.
 
+**How close is Prophet to the best possible?** If daily sales are Poisson, even a forecast that knew each day's true
+mean would still miss by the noise alone, and that miss as a share of sales shrinks like 1/√volume. `add_noise_floor`
+in `forecast.py` computes that floor for every series (exact Poisson mean absolute deviation, using the holdout days
+as the estimate of each day's mean) and compares it with Prophet's WAPE:
+
+![WAPE vs mean daily sales: Prophet sits just above the Poisson noise floor; seasonal naive sits well above it](outputs/wape_vs_noise_floor.png)
+
+Prophet's WAPE is a median **1.10×** the floor (range 0.86–1.46; 408 of 500 series within 1.2×). On the 20
+lowest-volume series it is **1.03×** the floor (20.1% vs 19.0%), so their higher error is almost entirely noise
+and there is little left to gain there. The ratio actually rises a little with volume (Spearman ρ = +0.35;
+1.17× on the 20 highest-volume series), so the remaining headroom is on the **busy** series. The seasonal-naive
+baseline sits at about 2× the floor. Some ratios below 1.0 show the floor is an estimate, not a hard limit.
+Reproduce with `python scripts/noise_floor.py` (writes `outputs/noise_floor.csv`, no Prophet needed).
+
 ---
 
 ## 🛠️ Tools & Libraries Used  
@@ -166,6 +181,7 @@ smart-inventory-forecasting/
 ├── scripts/
 │   ├── backtest_all.py          # the same backtest on all 500 series
 │   ├── compare_baseline.py      # Prophet vs seasonal-naive backtest
+│   ├── noise_floor.py           # Prophet WAPE vs the Poisson noise floor
 │   ├── plot_forecasts.py        # renders the forecast charts in outputs/
 │   └── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
 ├── tests/
@@ -179,13 +195,15 @@ smart-inventory-forecasting/
 │   ├── backtest_mape.csv
 │   ├── backtest_mape_distribution.png
 │   ├── baseline_comparison.csv
+│   ├── noise_floor.csv
 │   ├── Brake Pads_forecast.csv
 │   ├── product_demand_summary.csv
 │   ├── brake_pads_forecast.png
 │   ├── store1_item1_components.png
 │   ├── store1_item1_forecast.png
 │   ├── store1_item15_forecast.png
-│   └── store1_top5_forecast_summary.csv
+│   ├── store1_top5_forecast_summary.csv
+│   └── wape_vs_noise_floor.png
 ├── requirements.txt             # pinned versions
 ├── TASKS.md
 └── README.md

@@ -235,3 +235,77 @@ def test_plot_mape_distribution_rejects_missing_columns(tmp_path):
 
     with pytest.raises(ValueError, match="seasonal_naive_mape"):
         plot_mape_distribution(pd.DataFrame({"prophet_mape": [1.0]}), tmp_path / "x.png")
+
+
+def test_poisson_mad_matches_known_values():
+    import math
+
+    from forecast import poisson_mad
+
+    assert poisson_mad(0) == 0.0
+    # lam = 1: E|Y - 1| = P(Y=0)*1 + sum_{y>=2}(y-1)P(y) = 2/e
+    assert poisson_mad(1.0) == pytest.approx(2 / math.e)
+    # Large lam approaches the normal approximation sqrt(2*lam/pi).
+    assert poisson_mad(400.0) == pytest.approx(math.sqrt(2 * 400 / math.pi), rel=1e-3)
+    with pytest.raises(ValueError):
+        poisson_mad(-1.0)
+
+
+def test_poisson_mad_agrees_with_direct_sum():
+    import math
+
+    from forecast import poisson_mad
+
+    lam = 7.3
+    direct = sum(abs(y - lam) * math.exp(-lam) * lam**y / math.factorial(y) for y in range(80))
+    assert poisson_mad(lam) == pytest.approx(direct)
+
+
+def test_poisson_wape_floor_shrinks_with_volume():
+    from forecast import poisson_wape_floor
+
+    low = poisson_wape_floor(pd.Series([15.0] * 30))
+    high = poisson_wape_floor(pd.Series([60.0] * 30))
+    assert low > high > 0
+    # Four times the volume -> about half the relative noise.
+    assert low / high == pytest.approx(2, rel=0.05)
+    with pytest.raises(ValueError):
+        poisson_wape_floor(pd.Series([0.0, 0.0]))
+
+
+def test_add_noise_floor_adds_columns(tmp_path):
+    from forecast import add_noise_floor
+
+    dates = pd.date_range("2024-01-01", periods=14)
+    data = pd.concat(
+        [
+            pd.DataFrame({"date": dates, "store": 1, "item": 1, "sales": 10.0}),
+            pd.DataFrame({"date": dates, "store": 1, "item": 2, "sales": 40.0}),
+        ]
+    )
+    results = pd.DataFrame({"store": [1, 1], "item": [1, 2], "prophet_wape": [30.0, 15.0]})
+    out = add_noise_floor(results, data, holdout=7)
+    assert out["holdout_mean_sales"].tolist() == [10.0, 40.0]
+    assert out["poisson_wape_floor"].iloc[0] > out["poisson_wape_floor"].iloc[1]
+    expected_ratio = round(30.0 / out["poisson_wape_floor"].iloc[0], 2)
+    assert out["prophet_wape_over_floor"].iloc[0] == pytest.approx(expected_ratio, abs=0.01)
+    assert "holdout_mean_sales" not in results.columns  # input left untouched
+
+    with pytest.raises(ValueError, match="prophet_wape"):
+        add_noise_floor(results.drop(columns="prophet_wape"), data)
+
+
+def test_plot_wape_vs_floor_writes_png(tmp_path):
+    pytest.importorskip("matplotlib")
+    from forecast import plot_wape_vs_floor
+
+    results = pd.DataFrame(
+        {
+            "prophet_wape": [18.0, 10.0],
+            "seasonal_naive_wape": [30.0, 20.0],
+            "holdout_mean_sales": [15.0, 60.0],
+            "poisson_wape_floor": [20.5, 10.3],
+        }
+    )
+    out = plot_wape_vs_floor(results, tmp_path / "floor.png")
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

@@ -1,6 +1,7 @@
 """Forecasting helpers extracted from notebooks/02_store_item_demand_forecast.ipynb."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, overload
@@ -122,6 +123,59 @@ def wape(actual: pd.Series, predicted: pd.Series) -> float:
     if total == 0:
         raise ValueError("wape is undefined when every actual value is zero")
     return float((actual - predicted).abs().sum() / total * 100)
+
+
+def poisson_mad(lam: float) -> float:
+    """Mean absolute deviation ``E|Y - lam|`` of a Poisson(``lam``) variable.
+
+    Uses the exact closed form ``2 * exp(-lam) * lam**(k + 1) / k!`` with ``k = floor(lam)``,
+    computed in log space so large means don't overflow. For large ``lam`` it is close to
+    ``sqrt(2 * lam / pi)``.
+    """
+    if lam < 0:
+        raise ValueError(f"lam must be non-negative, got {lam}")
+    if lam == 0:
+        return 0.0
+    k = math.floor(lam)
+    return 2 * math.exp(-lam + (k + 1) * math.log(lam) - math.lgamma(k + 1))
+
+
+def poisson_wape_floor(expected: pd.Series) -> float:
+    """Lowest WAPE (%) a forecast can expect if daily sales are Poisson around ``expected``.
+
+    Even a forecast that knew each day's true mean ``lam_t`` exactly would still miss by the
+    Poisson noise, ``sum(E|Y_t - lam_t|) / sum(lam_t) * 100``. For a flat mean ``mu`` this is
+    roughly ``sqrt(2 / (pi * mu)) * 100``, so it shrinks as volume grows. Real sales that are
+    over-dispersed (noisier than Poisson) have a higher floor than this.
+    """
+    total = float(expected.sum())
+    if total <= 0:
+        raise ValueError("poisson_wape_floor needs a positive total expected volume")
+    return float(sum(poisson_mad(float(lam)) for lam in expected) / total * 100)
+
+
+def add_noise_floor(results: pd.DataFrame, data: pd.DataFrame, holdout: int = 90) -> pd.DataFrame:
+    """Add Poisson noise-floor columns to :func:`backtest_all` results.
+
+    The true daily means are unknown, so the holdout actuals are used as the plug-in estimate
+    of ``lam_t`` (this keeps the weekly pattern in the floor).
+
+    Adds ``holdout_mean_sales``, ``poisson_wape_floor`` and ``prophet_wape_over_floor``
+    (Prophet's WAPE divided by the floor: 1.0 means it is as good as Poisson noise allows).
+    """
+    missing = {"store", "item", "prophet_wape"} - set(results.columns)
+    if missing:
+        raise ValueError(f"results is missing columns: {sorted(missing)}")
+    means, floors = [], []
+    for store, item in results[["store", "item"]].itertuples(index=False):
+        _, test = holdout_split(select_series(data, int(store), int(item)), holdout)
+        means.append(round(float(test["sales"].mean()), 2))
+        floors.append(round(poisson_wape_floor(test["sales"].astype(float)), 2))
+    out = results.copy()
+    out["holdout_mean_sales"] = means
+    out["poisson_wape_floor"] = floors
+    out["prophet_wape_over_floor"] = (out["prophet_wape"] / out["poisson_wape_floor"]).round(2)
+    return out
 
 
 def holdout_split(df: pd.DataFrame, holdout: int = 90) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -330,6 +384,49 @@ def plot_mape_distribution(results: pd.DataFrame, path: str | Path, bins: int = 
     ax.set_xlabel("MAPE on 90-day holdout (%)")
     ax.set_ylabel("Number of store-item series")
     ax.set_title(f"Backtest error across {len(results)} series (lower is better)")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    return out
+
+
+def plot_wape_vs_floor(results: pd.DataFrame, path: str | Path) -> Path:
+    """Scatter each series' WAPE against its mean daily sales, with the Poisson floor underneath.
+
+    Args:
+        results: Output of :func:`add_noise_floor` (``prophet_wape``, ``seasonal_naive_wape``,
+            ``holdout_mean_sales`` and ``poisson_wape_floor`` columns).
+        path: Where to write the PNG; parent folders are created if needed.
+
+    Returns:
+        The path the chart was written to.
+    """
+    needed = {"prophet_wape", "seasonal_naive_wape", "holdout_mean_sales", "poisson_wape_floor"}
+    missing = needed - set(results.columns)
+    if missing:
+        raise ValueError(f"results is missing columns: {sorted(missing)}")
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ordered = results.sort_values("holdout_mean_sales")
+
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.scatter(ordered["holdout_mean_sales"], ordered["seasonal_naive_wape"], s=10, alpha=0.5,
+               color="tab:orange", label="Seasonal naive")
+    ax.scatter(ordered["holdout_mean_sales"], ordered["prophet_wape"], s=10, alpha=0.6,
+               color="tab:blue", label="Prophet")
+    ax.plot(ordered["holdout_mean_sales"], ordered["poisson_wape_floor"], color="black", lw=1.5,
+            label="Poisson noise floor")
+    ax.set_xlabel("Mean daily sales in the 90-day holdout")
+    ax.set_ylabel("WAPE on holdout (%)")
+    ax.set_title(f"Forecast error vs volume across {len(results)} series")
+    ax.set_ylim(bottom=0)
     ax.legend()
     fig.tight_layout()
     fig.savefig(out, dpi=120)

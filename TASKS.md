@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-11-30._
+_Last updated by the weekly review routine: 2026-12-04._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -79,16 +79,27 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       low-volume series really are harder relative to their size, not just penalised by MAPE. README updated.
       Tests: 20 passed with Prophet; ruff and mypy clean. (2026-11-30)
 
+- [x] Poisson noise floor (2026-12-04). New in `forecast.py`: `poisson_mad(lam)` (exact closed form
+      `2·e^(−λ)·λ^(⌊λ⌋+1)/⌊λ⌋!`, in log space), `poisson_wape_floor(expected)`, `add_noise_floor(results, data)`
+      and `plot_wape_vs_floor(results, path)`. `scripts/noise_floor.py` writes `outputs/noise_floor.csv` and
+      `outputs/wape_vs_noise_floor.png` from the committed CSV + `data/train.csv` (no Prophet). 5 new tests, including
+      `poisson_mad(1) == 2/e` and a check against a brute-force sum. **Finding:** Prophet's WAPE is a median 1.10× the
+      floor (408/500 within 1.2×). On the 20 lowest-volume series it is 1.03× (20.1% vs 19.0%), so their high error is
+      mostly irreducible noise. The ratio rises slightly with volume (ρ = +0.35; 1.17× on the 20 busiest series), so
+      any remaining gains are on high-volume series. The baseline sits at ~2×. README updated with the chart.
+      Tests: 22 passed, 3 skipped (no Prophet); ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
       Takes ~5 minutes: review the diff on GitHub, then merge.
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Check the low-volume finding against a noise floor.** Next learning goal: if daily sales are roughly
-      Poisson, the best possible relative error for a series with mean μ is about 1/√μ. Add
-      `poisson_noise_floor(mean_sales)` (or compute it in a script), add it as a column next to `prophet_wape`, and plot
-      WAPE vs the floor for all 500 series. If Prophet sits close to the floor on low-volume series, there is little
-      left to gain there. Works from the committed CSV + `data/train.csv`, so Prophet isn't needed.
+- [ ] **Look for the last ~15% on the busy series.** The noise-floor check says low-volume series are already
+      at the floor, but the 20 highest-volume series are ~1.17× it. Pick the 5 series with the highest
+      `prophet_wape_over_floor` in `outputs/noise_floor.csv`, plot their holdout residuals (actual − yhat) by date
+      and by weekday, and check whether the misses are a pattern (e.g. a trend Prophet under-extrapolates, or a
+      holiday) rather than noise. One small helper, `holdout_residuals(series, forecaster)`, plus a test with
+      a stub forecaster is enough for one session.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
 
 ## Housekeeping
