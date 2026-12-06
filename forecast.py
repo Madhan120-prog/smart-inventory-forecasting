@@ -195,6 +195,50 @@ def _model_holdout(
     return test["sales"].reset_index(drop=True), predicted
 
 
+def holdout_residuals(df: pd.DataFrame, holdout: int = 90, forecaster: Forecaster | None = None) -> pd.DataFrame:
+    """Per-day holdout errors for one series, to look for patterns in what the model misses.
+
+    Fits on all but the last ``holdout`` days (as in :func:`backtest_mape`) and returns one row per
+    holdout day with ``date``, ``weekday`` (0 = Monday), ``actual``, ``yhat`` and
+    ``residual`` (``actual - yhat``; positive means the model under-forecast).
+    """
+    _, test = holdout_split(df, holdout)
+    actual, predicted = _model_holdout(df, holdout, forecaster)
+    dates = pd.to_datetime(test["date"]).reset_index(drop=True)
+    return pd.DataFrame(
+        {
+            "date": dates,
+            "weekday": dates.dt.weekday,
+            "actual": actual.astype(float),
+            "yhat": predicted.astype(float),
+            "residual": actual.astype(float) - predicted.astype(float),
+        }
+    )
+
+
+def residual_profile(residuals: pd.DataFrame) -> dict[str, float]:
+    """Summarise a :func:`holdout_residuals` table into numbers that separate bias from noise.
+
+    Returns ``bias`` (mean residual), ``trend_per_30d`` (least-squares slope of the residual
+    against day number, scaled to 30 days), ``weekday_spread`` (max minus min of the mean
+    residual per weekday) and ``resid_std``. Pure noise gives all of the first three near 0.
+    """
+    if residuals.empty:
+        raise ValueError("residuals is empty")
+    r = residuals["residual"].astype(float)
+    days = (residuals["date"] - residuals["date"].iloc[0]).dt.days.astype(float)
+    centred = days - days.mean()
+    denom = float((centred**2).sum())
+    slope = float((centred * (r - r.mean())).sum()) / denom if denom else 0.0
+    by_weekday = r.groupby(residuals["weekday"]).mean()
+    return {
+        "bias": float(r.mean()),
+        "trend_per_30d": slope * 30,
+        "weekday_spread": float(by_weekday.max() - by_weekday.min()),
+        "resid_std": float(r.std(ddof=0)),
+    }
+
+
 def backtest_mape(df: pd.DataFrame, holdout: int = 90, forecaster: Forecaster | None = None) -> float:
     """Fit on all but the last ``holdout`` days and return the MAPE (%) on those days.
 

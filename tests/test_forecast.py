@@ -309,3 +309,36 @@ def test_plot_wape_vs_floor_writes_png(tmp_path):
     )
     out = plot_wape_vs_floor(results, tmp_path / "floor.png")
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_holdout_residuals_and_profile_with_stub_forecaster():
+    from forecast import holdout_residuals, residual_profile
+
+    # 8 weeks, Monday start: weekly pattern plus a steady upward trend of 0.5 sales/day.
+    dates = pd.date_range("2024-01-01", periods=56)
+    weekly = [10, 12, 14, 16, 18, 20, 22]
+    df = pd.DataFrame({"date": dates, "sales": [weekly[i % 7] + 0.5 * i for i in range(56)]})
+
+    def last_week_repeated(history: pd.DataFrame, periods: int) -> pd.DataFrame:
+        # Seasonal naive as a "model": captures the weekday shape but not the trend.
+        last = list(history["sales"].iloc[-7:])
+        return pd.DataFrame({"yhat": list(history["sales"]) + [last[i % 7] for i in range(periods)]})
+
+    res = holdout_residuals(df, holdout=14, forecaster=last_week_repeated)
+    assert list(res.columns) == ["date", "weekday", "actual", "yhat", "residual"]
+    assert len(res) == 14
+    assert res["date"].iloc[0] == pd.Timestamp("2024-02-12") and res["weekday"].iloc[0] == 0
+    # Week 1 of the holdout is 7 days ahead of the copied week (+3.5), week 2 is 14 days ahead (+7.0).
+    assert list(res["residual"]) == pytest.approx([3.5] * 7 + [7.0] * 7)
+
+    profile = residual_profile(res)
+    assert profile["bias"] == pytest.approx(5.25)  # under-forecast on average
+    assert profile["trend_per_30d"] > 0  # misses grow over time: a missed trend, not noise
+    assert profile["weekday_spread"] == pytest.approx(0.0)  # the weekday shape itself is right
+
+
+def test_residual_profile_rejects_empty():
+    from forecast import residual_profile
+
+    with pytest.raises(ValueError):
+        residual_profile(pd.DataFrame(columns=["date", "weekday", "residual"]))

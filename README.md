@@ -157,6 +157,25 @@ and there is little left to gain there. The ratio actually rises a little with v
 baseline sits at about 2× the floor. Some ratios below 1.0 show the floor is an estimate, not a hard limit.
 Reproduce with `python scripts/noise_floor.py` (writes `outputs/noise_floor.csv`, no Prophet needed).
 
+**Is the remaining gap a pattern or noise?** `holdout_residuals` and `residual_profile` in `forecast.py` break a
+series' holdout errors (actual − yhat) into a mean bias, a trend over the 90 days, and the spread between weekdays.
+`scripts/residuals.py` runs them on the 5 series furthest above the floor (1.34–1.46×) and the 5 closest to it:
+
+![Holdout residuals for the 5 series furthest above the noise floor, by date and by weekday](outputs/residuals_worst.png)
+
+For the worst 5, the weekday spread is 5.5–9.5 sales and the linear trend is a median −1.95 sales per 30 days.
+Simulated pure noise of the same size (σ ≈ 11.6 over 90 days) gives a weekday spread of about 8.5 and a trend standard
+deviation of 1.4 per 30 days, so **neither the weekday shape nor a linear trend is what Prophet gets wrong.**
+
+The left chart shows something the per-series numbers miss: the five lines rise and fall **together by date**. Refitting
+50 random series confirms it. Averaged across series, the holdout residual in the week ending 10 Dec 2017 is **−9.5% of
+sales** (about 10× the noise standard error of 0.9%), the week ending 26 Nov is +3.9%, and about 12% of each series'
+residual variance is shared by all 50 (`outputs/residual_weekly_common.csv`). So the remaining error comes from a
+**calendar effect shared by every store and item** (late November to early December), not from anything specific to
+the busy series. Prophet's smooth yearly seasonality can't fit a sharp, week-long shift like that, so the next thing to
+try is a holiday regressor or a feature built from total sales across all series.
+Reproduce with `python scripts/residuals.py` (needs Prophet; writes `outputs/residual_profile.csv` and `outputs/residual_weekly_common.csv`).
+
 ---
 
 ## 🛠️ Tools & Libraries Used  
@@ -183,7 +202,7 @@ smart-inventory-forecasting/
 │   ├── compare_baseline.py      # Prophet vs seasonal-naive backtest
 │   ├── noise_floor.py           # Prophet WAPE vs the Poisson noise floor
 │   ├── plot_forecasts.py        # renders the forecast charts in outputs/
-│   └── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
+│   ├── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
 ├── tests/
 │   └── test_forecast.py
 ├── data/
@@ -196,6 +215,9 @@ smart-inventory-forecasting/
 │   ├── backtest_mape_distribution.png
 │   ├── baseline_comparison.csv
 │   ├── noise_floor.csv
+│   ├── residual_profile.csv
+│   ├── residual_weekly_common.csv
+│   ├── residuals_worst.png
 │   ├── Brake Pads_forecast.csv
 │   ├── product_demand_summary.csv
 │   ├── brake_pads_forecast.png

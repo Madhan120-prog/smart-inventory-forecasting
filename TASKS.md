@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-04._
+_Last updated by the weekly review routine: 2026-12-06._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -89,17 +89,35 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       any remaining gains are on high-volume series. The baseline sits at ~2×. README updated with the chart.
       Tests: 22 passed, 3 skipped (no Prophet); ruff and mypy clean.
 
+- [x] Residual check on the series furthest above the floor (2026-12-06). New in `forecast.py`:
+      `holdout_residuals(df, holdout, forecaster)` (per-day `date`, `weekday`, `actual`, `yhat`, `residual`) and
+      `residual_profile(residuals)` (`bias`, `trend_per_30d`, `weekday_spread`, `resid_std`). 2 new tests use a
+      seasonal-naive stub on a trending series and check that the profile reports the missed trend with zero weekday spread.
+      `scripts/residuals.py` writes `outputs/residual_profile.csv` and `outputs/residuals_worst.png`.
+      The script also refits 50 random series and writes the weekly cross-series mean residual to
+      `outputs/residual_weekly_common.csv`.
+      **Finding 1:** for the 5 worst series, weekday spread (median 7.75) and linear trend (median −1.95/30d) are
+      within what simulated noise of the same size gives (spread ≈ 8.5, trend SD ≈ 1.4). Prophet's weekday shape and trend are fine.
+      **Finding 2:** the series miss on the *same dates*. Across 50 random series the week ending 2017-12-10 is −9.5% of
+      sales (z ≈ −10.6), the week ending 2017-11-26 is +3.9% (z ≈ 4.3), and 12% of residual variance is common to all of them.
+      The remaining error is a calendar effect shared by every store and item (late November to early December). Prophet's
+      smooth yearly seasonality can't fit a sharp, week-long shift like that.
+      Tests: 27 passed with Prophet; ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge.
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-06: the branch is now 20 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Look for the last ~15% on the busy series.** The noise-floor check says low-volume series are already
-      at the floor, but the 20 highest-volume series are ~1.17× it. Pick the 5 series with the highest
-      `prophet_wape_over_floor` in `outputs/noise_floor.csv`, plot their holdout residuals (actual − yhat) by date
-      and by weekday, and check whether the misses are a pattern (e.g. a trend Prophet under-extrapolates, or a
-      holiday) rather than noise. One small helper, `holdout_residuals(series, forecaster)`, plus a test with
-      a stub forecaster is enough for one session.
+- [ ] **Add US holidays to Prophet and measure it.** Finding 2 above points to a shared calendar effect. The dataset's country isn't stated,
+      so treat US holidays as a guess to test. Add an
+      `add_holidays: bool = False` argument to `fit_forecast` that calls `model.add_country_holidays("US")` before
+      fitting. Re-run `python scripts/residuals.py` with it on, and check whether the 2017-12-10 week's −9.5% shrinks.
+      Then re-run `scripts/backtest_all.py` and compare median WAPE (12.2% now). Test: a stub can't exercise Prophet, so
+      add one Prophet-only test (skipped without Prophet, like the existing ones) that checks the flag adds a `holidays`
+      column to the forecast. If holidays don't help, try a regressor built from total daily sales across all series.
+- [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
+      `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
 
 ## Housekeeping
@@ -108,4 +126,3 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
 
 ## Later
 - [ ] Turn on ruff for the notebooks too (fix the unused `numpy` import and duplicate imports in the automobile notebook)
-- [ ] Streamlit dashboard for top-N forecasts
