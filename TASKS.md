@@ -107,7 +107,7 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-06: the branch is now 20 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-06: the branch is now 18 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Add US holidays to Prophet and measure it.** Finding 2 above points to a shared calendar effect. The dataset's country isn't stated,
       so treat US holidays as a guess to test. Add an
