@@ -31,6 +31,21 @@ def test_fit_forecast_length_and_no_nans():
     assert not out["yhat"].isna().any()
 
 
+def test_fit_forecast_add_holidays_adds_holiday_effect():
+    pytest.importorskip("prophet")
+    from forecast import fit_forecast
+
+    # Two years of daily data so Prophet sees each US holiday at least once.
+    dates = pd.date_range("2020-01-01", periods=730)
+    df = pd.DataFrame({"date": dates, "sales": [10 + (i % 7) for i in range(730)]})
+    plain = fit_forecast(df, periods=10)
+    with_holidays = fit_forecast(df, periods=10, add_holidays=True)
+    assert "holidays" not in plain.columns
+    assert "holidays" in with_holidays.columns
+    assert "Christmas Day" in with_holidays.columns
+    assert len(with_holidays) == len(plain) == 740
+
+
 def test_mape_ignores_zero_actuals():
     actual = pd.Series([100.0, 0.0, 50.0])
     predicted = pd.Series([110.0, 5.0, 45.0])

@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-06._
+_Last updated by the weekly review routine: 2026-12-07._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -104,18 +104,31 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       smooth yearly seasonality can't fit a sharp, week-long shift like that.
       Tests: 27 passed with Prophet; ruff and mypy clean.
 
+- [x] US holidays tested, and they don't help (2026-12-07). `fit_forecast(..., add_holidays=True)` calls
+      `model.add_country_holidays("US")`; new Prophet-only test checks it adds `holidays` / `Christmas Day` columns.
+      `scripts/holiday_effect.py` refits the same 50-series sample as `residuals.py` with and without holidays and writes
+      `outputs/holiday_wape.csv` and `outputs/holiday_weekly_common.csv`.
+      **Result:** median WAPE 13.85% → 13.96% (holidays better on only 16/50 series). The week ending 2017-12-10 moves
+      from −9.49% to −9.10%, and the shared share of residual variance stays at 0.117. Built-in holidays are single days,
+      so they can't fit a week-long shift.
+      **But the shift recurs every year.** In total daily sales, the late-November week runs +6% to +13% above its
+      5-week average in every year 2013–2017, and the following week runs −10% to −14%. So it can be learned from
+      history; it just needs a multi-day event.
+      Tests: 28 passed with Prophet; ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-06: the branch is now 18 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-07: the branch is now 20 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Add US holidays to Prophet and measure it.** Finding 2 above points to a shared calendar effect. The dataset's country isn't stated,
-      so treat US holidays as a guess to test. Add an
-      `add_holidays: bool = False` argument to `fit_forecast` that calls `model.add_country_holidays("US")` before
-      fitting. Re-run `python scripts/residuals.py` with it on, and check whether the 2017-12-10 week's −9.5% shrinks.
-      Then re-run `scripts/backtest_all.py` and compare median WAPE (12.2% now). Test: a stub can't exercise Prophet, so
-      add one Prophet-only test (skipped without Prophet, like the existing ones) that checks the flag adds a `holidays`
-      column to the forecast. If holidays don't help, try a regressor built from total daily sales across all series.
+- [ ] **Model the late-November spike / early-December drop as a custom multi-day event.** Build a
+      `holidays` DataFrame for Prophet with one event per year (2013–2018) anchored on US Thanksgiving, using
+      `lower_window=0, upper_window=14` (or two events: "pre_dec_spike" and "dec_drop"). Add
+      `events: pd.DataFrame | None = None` to `fit_forecast` and pass it as `Prophet(holidays=events)`. Write
+      `thanksgiving_window_events(years)` as a pure function and unit-test it without Prophet (dates and windows).
+      Re-run `scripts/holiday_effect.py` with a third variant. Success = the 2017-12-10 week's −9.5% drops below ~−3%
+      and median WAPE on the 50-series sample goes below 13.85%. If it works, re-run `scripts/backtest_all.py` on all 500.
+      (Don't use total daily sales across series as a regressor: in a real forecast you wouldn't know future totals.)
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.

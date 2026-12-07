@@ -15,17 +15,19 @@ Forecaster = Callable[[pd.DataFrame, int], pd.DataFrame]
 
 
 @overload
-def fit_forecast(df: pd.DataFrame, periods: int = ..., return_model: Literal[False] = ...) -> pd.DataFrame: ...
+def fit_forecast(
+    df: pd.DataFrame, periods: int = ..., return_model: Literal[False] = ..., add_holidays: bool = ...
+) -> pd.DataFrame: ...
 
 
 @overload
 def fit_forecast(
-    df: pd.DataFrame, periods: int = ..., *, return_model: Literal[True]
+    df: pd.DataFrame, periods: int = ..., *, return_model: Literal[True], add_holidays: bool = ...
 ) -> tuple[Prophet, pd.DataFrame]: ...
 
 
 def fit_forecast(
-    df: pd.DataFrame, periods: int = 90, return_model: bool = False
+    df: pd.DataFrame, periods: int = 90, return_model: bool = False, add_holidays: bool = False
 ) -> pd.DataFrame | tuple[Prophet, pd.DataFrame]:
     """Fit a Prophet model on one series and forecast ``periods`` days ahead.
 
@@ -34,6 +36,8 @@ def fit_forecast(
         periods: Number of future days to predict.
         return_model: If True, return ``(model, forecast)`` instead of just the forecast,
             so callers can use the fitted model (e.g. :func:`plot_components`).
+        add_holidays: If True, add Prophet's built-in US holidays before fitting. The
+            forecast then has a ``holidays`` column with the combined holiday effect.
 
     Returns:
         Prophet's forecast frame (``ds``, ``yhat``, ``yhat_lower``, ...) covering
@@ -43,6 +47,8 @@ def fit_forecast(
 
     series = df.rename(columns={"date": "ds", "sales": "y"})[["ds", "y"]]
     model = Prophet()
+    if add_holidays:
+        model.add_country_holidays(country_name="US")
     model.fit(series)
     future = model.make_future_dataframe(periods=periods)
     forecast = model.predict(future)
