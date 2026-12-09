@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-07._
+_Last updated by the weekly review routine: 2026-12-09._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -116,19 +116,33 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       history; it just needs a multi-day event.
       Tests: 28 passed with Prophet; ruff and mypy clean.
 
+- [x] Month-of-year steps fix most of the shared calendar miss (2026-12-09). Before building the planned Thanksgiving
+      event, checked total daily sales around Thanksgiving for 2013–2017: the drop starts on **1 December every year**
+      (3 to 8 days after Thanksgiving depending on the year), so it is a month boundary, not a holiday. Month means
+      relative to each year's average are almost identical every year (Nov ≈ 1.06, Dec ≈ 0.75, Jul ≈ 1.28, Aug ≈ 1.14),
+      i.e. the data has step-shaped monthly multipliers that Prophet's smooth yearly Fourier terms blur.
+      New in `forecast.py`: `month_dummies(dates)` (`month_2`..`month_12`, January baseline) and
+      `fit_forecast(..., monthly_steps=True)`, which adds them as Prophet regressors (months are known in advance, so
+      this is safe for real forecasts). `scripts/holiday_effect.py` now runs a third `monthly` variant.
+      2 new tests: one-hot columns and index without Prophet, and a Prophet test that fits a sharp 20→10 drop on 1 Dec.
+      **Result on the 50-series sample:** median WAPE 13.85% → **13.36%**, better on **48/50** series; shared share of
+      residual variance 0.117 → **0.041**; week ending 2017-11-26 +3.90% → +0.20%; week ending 2017-12-10 −9.49% → −5.25%.
+      December is still under-predicted by 3–5%: additive regressors give a fixed drop in units, but the real effect is a
+      percentage of a growing level.
+      Tests: 30 passed with Prophet; ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-07: the branch is now 20 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-09: the branch is now 21 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Model the late-November spike / early-December drop as a custom multi-day event.** Build a
-      `holidays` DataFrame for Prophet with one event per year (2013–2018) anchored on US Thanksgiving, using
-      `lower_window=0, upper_window=14` (or two events: "pre_dec_spike" and "dec_drop"). Add
-      `events: pd.DataFrame | None = None` to `fit_forecast` and pass it as `Prophet(holidays=events)`. Write
-      `thanksgiving_window_events(years)` as a pure function and unit-test it without Prophet (dates and windows).
-      Re-run `scripts/holiday_effect.py` with a third variant. Success = the 2017-12-10 week's −9.5% drops below ~−3%
-      and median WAPE on the 50-series sample goes below 13.85%. If it works, re-run `scripts/backtest_all.py` on all 500.
-      (Don't use total daily sales across series as a regressor: in a real forecast you wouldn't know future totals.)
+- [ ] **Make the monthly steps multiplicative and check all 500 series.** In `fit_forecast`, add a
+      `seasonality_mode: Literal["additive", "multiplicative"] = "additive"` argument, pass it to `Prophet(...)`, and add
+      the month regressors with `mode=seasonality_mode`. Add a `monthly_mult` variant to `scripts/holiday_effect.py`.
+      Success = the week ending 2017-12-10 moves from −5.25% to within ±3% and median WAPE goes below 13.36%.
+      Then add a `--monthly` flag to `scripts/backtest_all.py` (pass `partial(fit_forecast, monthly_steps=True)` as
+      `forecaster`), re-run on all 500 series, and update the README's results table and the noise-floor ratio (was 1.10×).
+- [ ] Add a README section "Why monthly steps?" with the month-multiplier table and the before/after weekly residuals.
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.

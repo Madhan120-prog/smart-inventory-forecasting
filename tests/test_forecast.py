@@ -46,6 +46,34 @@ def test_fit_forecast_add_holidays_adds_holiday_effect():
     assert len(with_holidays) == len(plain) == 740
 
 
+def test_month_dummies_one_hot_with_january_baseline():
+    from forecast import month_dummies
+
+    dates = pd.Series(pd.to_datetime(["2017-01-15", "2017-11-30", "2017-12-01"]), index=[7, 8, 9])
+    out = month_dummies(dates)
+    assert list(out.columns) == [f"month_{m}" for m in range(2, 13)]
+    assert list(out.index) == [0, 1, 2]
+    assert out.iloc[0].sum() == 0  # January: all zeros
+    assert out.loc[1, "month_11"] == 1 and out.iloc[1].sum() == 1
+    assert out.loc[2, "month_12"] == 1 and out.iloc[2].sum() == 1
+
+
+def test_fit_forecast_monthly_steps_fits_a_month_boundary_jump():
+    pytest.importorskip("prophet")
+    from forecast import fit_forecast
+
+    # Flat series that drops from 20 to 10 every 1 December and back up on 1 January.
+    dates = pd.date_range("2015-01-01", "2017-12-31")
+    sales = [10.0 if d.month == 12 else 20.0 for d in dates]
+    df = pd.DataFrame({"date": dates, "sales": sales})
+    out = fit_forecast(df, periods=0, monthly_steps=True)
+    assert "month_12" in out.columns
+    by_day = out.set_index("ds")["yhat"]
+    # The step is sharp: the last day of November and the first day of December
+    # are ~10 apart, which smooth yearly seasonality alone can't do.
+    assert by_day["2017-11-30"] - by_day["2017-12-01"] == pytest.approx(10.0, abs=1.5)
+
+
 def test_mape_ignores_zero_actuals():
     actual = pd.Series([100.0, 0.0, 50.0])
     predicted = pd.Series([110.0, 5.0, 45.0])

@@ -16,18 +16,31 @@ Forecaster = Callable[[pd.DataFrame, int], pd.DataFrame]
 
 @overload
 def fit_forecast(
-    df: pd.DataFrame, periods: int = ..., return_model: Literal[False] = ..., add_holidays: bool = ...
+    df: pd.DataFrame,
+    periods: int = ...,
+    return_model: Literal[False] = ...,
+    add_holidays: bool = ...,
+    monthly_steps: bool = ...,
 ) -> pd.DataFrame: ...
 
 
 @overload
 def fit_forecast(
-    df: pd.DataFrame, periods: int = ..., *, return_model: Literal[True], add_holidays: bool = ...
+    df: pd.DataFrame,
+    periods: int = ...,
+    *,
+    return_model: Literal[True],
+    add_holidays: bool = ...,
+    monthly_steps: bool = ...,
 ) -> tuple[Prophet, pd.DataFrame]: ...
 
 
 def fit_forecast(
-    df: pd.DataFrame, periods: int = 90, return_model: bool = False, add_holidays: bool = False
+    df: pd.DataFrame,
+    periods: int = 90,
+    return_model: bool = False,
+    add_holidays: bool = False,
+    monthly_steps: bool = False,
 ) -> pd.DataFrame | tuple[Prophet, pd.DataFrame]:
     """Fit a Prophet model on one series and forecast ``periods`` days ahead.
 
@@ -38,6 +51,10 @@ def fit_forecast(
             so callers can use the fitted model (e.g. :func:`plot_components`).
         add_holidays: If True, add Prophet's built-in US holidays before fitting. The
             forecast then has a ``holidays`` column with the combined holiday effect.
+        monthly_steps: If True, add one 0/1 regressor per calendar month (see
+            :func:`month_dummies`), so the model can fit a sharp level change at a month
+            boundary (e.g. the drop on 1 December) that smooth yearly seasonality blurs.
+            Months are known in advance, so this is safe to use for real forecasts.
 
     Returns:
         Prophet's forecast frame (``ds``, ``yhat``, ``yhat_lower``, ...) covering
@@ -49,10 +66,27 @@ def fit_forecast(
     model = Prophet()
     if add_holidays:
         model.add_country_holidays(country_name="US")
+    if monthly_steps:
+        dummies = month_dummies(series["ds"])
+        for name in dummies.columns:
+            model.add_regressor(name)
+        series = pd.concat([series.reset_index(drop=True), dummies.reset_index(drop=True)], axis=1)
     model.fit(series)
     future = model.make_future_dataframe(periods=periods)
+    if monthly_steps:
+        future = pd.concat([future, month_dummies(future["ds"])], axis=1)
     forecast = model.predict(future)
     return (model, forecast) if return_model else forecast
+
+
+def month_dummies(dates: pd.Series) -> pd.DataFrame:
+    """One 0/1 column per calendar month, ``month_2`` .. ``month_12``.
+
+    January is the baseline (all zeros) so the columns aren't collinear with Prophet's
+    intercept. The index is reset, so the result lines up row by row with ``dates``.
+    """
+    months = pd.to_datetime(pd.Series(dates)).dt.month.reset_index(drop=True)
+    return pd.DataFrame({f"month_{m}": (months == m).astype(float) for m in range(2, 13)})
 
 
 def summarize_change(history: pd.DataFrame, forecast: pd.DataFrame, window: int = 90) -> dict[str, float]:

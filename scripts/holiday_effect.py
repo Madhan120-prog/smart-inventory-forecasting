@@ -1,7 +1,7 @@
-"""Does adding US holidays to Prophet remove the shared calendar miss found by scripts/residuals.py?
+"""Does adding US holidays, or month-of-year steps, remove the shared calendar miss found by scripts/residuals.py?
 
-Refits the same random sample of series as residuals.py (``random_state=0``) twice, without and
-with ``add_holidays=True``, and compares:
+Refits the same random sample of series as residuals.py (``random_state=0``) three times: plain,
+``add_holidays=True`` and ``monthly_steps=True``, and compares:
   * holdout WAPE per series (``outputs/holiday_wape.csv``),
   * the weekly cross-series mean residual as % of sales (``outputs/holiday_weekly_common.csv``).
 Needs Prophet. Usage (from the repo root):  python scripts/holiday_effect.py [--sample 50]
@@ -29,7 +29,11 @@ def main() -> None:
     floor = pd.read_csv(ROOT / "outputs" / "noise_floor.csv")
     data = pd.read_csv(ROOT / "data" / "train.csv", parse_dates=["date"])
     sample = floor.sample(args.sample, random_state=0)
-    variants: dict[str, Forecaster] = {"plain": fit_forecast, "holidays": partial(fit_forecast, add_holidays=True)}
+    variants: dict[str, Forecaster] = {
+        "plain": fit_forecast,
+        "holidays": partial(fit_forecast, add_holidays=True),
+        "monthly": partial(fit_forecast, monthly_steps=True),
+    }
 
     wape_rows = []
     pct: dict[str, list[pd.Series]] = {name: [] for name in variants}
@@ -46,6 +50,7 @@ def main() -> None:
 
     wapes = pd.DataFrame(wape_rows)
     wapes["delta"] = (wapes["wape_holidays"] - wapes["wape_plain"]).round(2)
+    wapes["delta_monthly"] = (wapes["wape_monthly"] - wapes["wape_plain"]).round(2)
     wapes.to_csv(ROOT / "outputs" / "holiday_wape.csv", index=False)
 
     weekly = {}
@@ -59,8 +64,10 @@ def main() -> None:
     weekly_df.to_csv(ROOT / "outputs" / "holiday_weekly_common.csv")
 
     print(weekly_df.to_string())
-    print(wapes[["wape_plain", "wape_holidays", "delta"]].median().round(2).to_string())
+    cols = ["wape_plain", "wape_holidays", "wape_monthly", "delta", "delta_monthly"]
+    print(wapes[cols].median().round(2).to_string())
     print(f"holidays better on {(wapes['delta'] < 0).sum()}/{len(wapes)} series")
+    print(f"monthly steps better on {(wapes['delta_monthly'] < 0).sum()}/{len(wapes)} series")
 
 
 if __name__ == "__main__":
