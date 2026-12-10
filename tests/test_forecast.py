@@ -74,6 +74,32 @@ def test_fit_forecast_monthly_steps_fits_a_month_boundary_jump():
     assert by_day["2017-11-30"] - by_day["2017-12-01"] == pytest.approx(10.0, abs=1.5)
 
 
+def test_fit_forecast_rejects_unknown_seasonality_mode():
+    from forecast import fit_forecast
+
+    df = pd.DataFrame({"date": pd.date_range("2017-01-01", periods=10), "sales": 1.0})
+    with pytest.raises(ValueError, match="seasonality_mode"):
+        fit_forecast(df, seasonality_mode="geometric")  # type: ignore[call-overload]
+
+
+def test_fit_forecast_multiplicative_month_steps_scale_with_level():
+    pytest.importorskip("prophet")
+    from forecast import fit_forecast
+
+    # Level doubles from 20 to 40 over three years; December is always half the level.
+    # An additive step is a fixed number of units, so it can't be right in both 2015
+    # and 2017. A multiplicative step is a percentage, so it can.
+    dates = pd.date_range("2015-01-01", "2017-12-31")
+    level = [20.0 + 20.0 * i / (len(dates) - 1) for i in range(len(dates))]
+    sales = [lv * (0.5 if d.month == 12 else 1.0) for d, lv in zip(dates, level)]
+    df = pd.DataFrame({"date": dates, "sales": sales})
+    out = fit_forecast(df, periods=0, monthly_steps=True, seasonality_mode="multiplicative")
+    by_day = out.set_index("ds")["yhat"]
+    for year in (2015, 2017):
+        ratio = by_day[f"{year}-12-01"] / by_day[f"{year}-11-30"]
+        assert ratio == pytest.approx(0.5, abs=0.05)
+
+
 def test_mape_ignores_zero_actuals():
     actual = pd.Series([100.0, 0.0, 50.0])
     predicted = pd.Series([110.0, 5.0, 45.0])

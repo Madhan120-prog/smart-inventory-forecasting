@@ -1,15 +1,19 @@
 """Backtest Prophet against the seasonal-naive baseline on every store/item series.
 
 Usage:
-    python scripts/backtest_all.py [--holdout 90] [--limit N]
+    python scripts/backtest_all.py [--holdout 90] [--limit N] [--monthly {additive,multiplicative}]
 
 Writes outputs/backtest_mape.csv (one row per series, MAPE and WAPE) and prints a win count.
+With --monthly, Prophet gets month-of-year step regressors (``fit_forecast(monthly_steps=True)``)
+in the given seasonality mode, and the result goes to outputs/backtest_mape_monthly_<mode>.csv
+so the plain-Prophet results stay untouched.
 """
 from __future__ import annotations
 
 import argparse
 import logging
 import sys
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -17,22 +21,32 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from forecast import backtest_all  # noqa: E402
+from forecast import Forecaster, backtest_all, fit_forecast  # noqa: E402
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--holdout", type=int, default=90)
     parser.add_argument("--limit", type=int, default=None, help="only the first N store-item pairs")
+    parser.add_argument(
+        "--monthly",
+        choices=["additive", "multiplicative"],
+        default=None,
+        help="add month-of-year step regressors to Prophet in this seasonality mode",
+    )
     args = parser.parse_args()
 
     logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
     logging.getLogger("prophet").setLevel(logging.WARNING)
 
     data = pd.read_csv(ROOT / "data" / "train.csv", parse_dates=["date"])
-    result = backtest_all(data, holdout=args.holdout, limit=args.limit)
-
+    forecaster: Forecaster | None = None
     out = ROOT / "outputs" / "backtest_mape.csv"
+    if args.monthly:
+        forecaster = partial(fit_forecast, monthly_steps=True, seasonality_mode=args.monthly)
+        out = ROOT / "outputs" / f"backtest_mape_monthly_{args.monthly}.csv"
+    result = backtest_all(data, holdout=args.holdout, limit=args.limit, forecaster=forecaster)
+
     result.to_csv(out, index=False)
     wins = int((result["winner"] == "prophet").sum())
     print(f"wrote {out.relative_to(ROOT)}")

@@ -2,10 +2,14 @@
 
 Reads outputs/backtest_mape.csv (from scripts/backtest_all.py) and data/train.csv, so Prophet
 is not needed. Writes outputs/noise_floor.csv and outputs/wape_vs_noise_floor.png.
-Usage (from the repo root):  python scripts/noise_floor.py
+Usage (from the repo root):  python scripts/noise_floor.py [--input outputs/backtest_mape.csv]
+
+With a different --input (e.g. outputs/backtest_mape_monthly_multiplicative.csv) the outputs get the
+same suffix (outputs/noise_floor_monthly_multiplicative.csv, ...) so the default files stay untouched.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -18,12 +22,17 @@ from forecast import add_noise_floor, plot_wape_vs_floor  # noqa: E402
 
 
 def main() -> None:
-    results = pd.read_csv(ROOT / "outputs" / "backtest_mape.csv")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, default=ROOT / "outputs" / "backtest_mape.csv")
+    args = parser.parse_args()
+    suffix = args.input.stem.removeprefix("backtest_mape")
+
+    results = pd.read_csv(args.input)
     data = pd.read_csv(ROOT / "data" / "train.csv", parse_dates=["date"])
     floored = add_noise_floor(results, data)
-    csv = ROOT / "outputs" / "noise_floor.csv"
+    csv = ROOT / "outputs" / f"noise_floor{suffix}.csv"
     floored.to_csv(csv, index=False)
-    png = plot_wape_vs_floor(floored, ROOT / "outputs" / "wape_vs_noise_floor.png")
+    png = plot_wape_vs_floor(floored, ROOT / "outputs" / f"wape_vs_noise_floor{suffix}.png")
     print(f"wrote {csv.relative_to(ROOT)} and {png.relative_to(ROOT)}")
 
     ratio = floored["prophet_wape_over_floor"]

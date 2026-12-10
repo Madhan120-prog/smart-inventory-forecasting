@@ -1,7 +1,8 @@
 """Does adding US holidays, or month-of-year steps, remove the shared calendar miss found by scripts/residuals.py?
 
-Refits the same random sample of series as residuals.py (``random_state=0``) three times: plain,
-``add_holidays=True`` and ``monthly_steps=True``, and compares:
+Refits the same random sample of series as residuals.py (``random_state=0``) four times: plain,
+``add_holidays=True``, ``monthly_steps=True`` and ``monthly_steps=True`` with
+``seasonality_mode="multiplicative"``, and compares:
   * holdout WAPE per series (``outputs/holiday_wape.csv``),
   * the weekly cross-series mean residual as % of sales (``outputs/holiday_weekly_common.csv``).
 Needs Prophet. Usage (from the repo root):  python scripts/holiday_effect.py [--sample 50]
@@ -33,6 +34,7 @@ def main() -> None:
         "plain": fit_forecast,
         "holidays": partial(fit_forecast, add_holidays=True),
         "monthly": partial(fit_forecast, monthly_steps=True),
+        "monthly_mult": partial(fit_forecast, monthly_steps=True, seasonality_mode="multiplicative"),
     }
 
     wape_rows = []
@@ -51,6 +53,7 @@ def main() -> None:
     wapes = pd.DataFrame(wape_rows)
     wapes["delta"] = (wapes["wape_holidays"] - wapes["wape_plain"]).round(2)
     wapes["delta_monthly"] = (wapes["wape_monthly"] - wapes["wape_plain"]).round(2)
+    wapes["delta_monthly_mult"] = (wapes["wape_monthly_mult"] - wapes["wape_plain"]).round(2)
     wapes.to_csv(ROOT / "outputs" / "holiday_wape.csv", index=False)
 
     weekly = {}
@@ -64,10 +67,15 @@ def main() -> None:
     weekly_df.to_csv(ROOT / "outputs" / "holiday_weekly_common.csv")
 
     print(weekly_df.to_string())
-    cols = ["wape_plain", "wape_holidays", "wape_monthly", "delta", "delta_monthly"]
+    cols = [
+        "wape_plain", "wape_holidays", "wape_monthly", "wape_monthly_mult",
+        "delta", "delta_monthly", "delta_monthly_mult",
+    ]
     print(wapes[cols].median().round(2).to_string())
     print(f"holidays better on {(wapes['delta'] < 0).sum()}/{len(wapes)} series")
     print(f"monthly steps better on {(wapes['delta_monthly'] < 0).sum()}/{len(wapes)} series")
+    mult_vs_add = (wapes["wape_monthly_mult"] < wapes["wape_monthly"]).sum()
+    print(f"multiplicative monthly steps better than additive on {mult_vs_add}/{len(wapes)} series")
 
 
 if __name__ == "__main__":

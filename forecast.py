@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from prophet import Prophet
 
 Forecaster = Callable[[pd.DataFrame, int], pd.DataFrame]
+SeasonalityMode = Literal["additive", "multiplicative"]
 
 
 @overload
@@ -21,6 +22,7 @@ def fit_forecast(
     return_model: Literal[False] = ...,
     add_holidays: bool = ...,
     monthly_steps: bool = ...,
+    seasonality_mode: SeasonalityMode = ...,
 ) -> pd.DataFrame: ...
 
 
@@ -32,6 +34,7 @@ def fit_forecast(
     return_model: Literal[True],
     add_holidays: bool = ...,
     monthly_steps: bool = ...,
+    seasonality_mode: SeasonalityMode = ...,
 ) -> tuple[Prophet, pd.DataFrame]: ...
 
 
@@ -41,6 +44,7 @@ def fit_forecast(
     return_model: bool = False,
     add_holidays: bool = False,
     monthly_steps: bool = False,
+    seasonality_mode: SeasonalityMode = "additive",
 ) -> pd.DataFrame | tuple[Prophet, pd.DataFrame]:
     """Fit a Prophet model on one series and forecast ``periods`` days ahead.
 
@@ -55,21 +59,27 @@ def fit_forecast(
             :func:`month_dummies`), so the model can fit a sharp level change at a month
             boundary (e.g. the drop on 1 December) that smooth yearly seasonality blurs.
             Months are known in advance, so this is safe to use for real forecasts.
+        seasonality_mode: ``"additive"`` (Prophet's default) or ``"multiplicative"``.
+            Applies to the weekly/yearly seasonality and to the month regressors, so with
+            ``"multiplicative"`` a month step is a percentage of the trend level rather
+            than a fixed number of units.
 
     Returns:
         Prophet's forecast frame (``ds``, ``yhat``, ``yhat_lower``, ...) covering
         the history plus ``periods`` future days, or ``(model, forecast)``.
     """
+    if seasonality_mode not in ("additive", "multiplicative"):
+        raise ValueError(f"seasonality_mode must be 'additive' or 'multiplicative', got {seasonality_mode!r}")
     from prophet import Prophet  # imported lazily so helpers work without it
 
     series = df.rename(columns={"date": "ds", "sales": "y"})[["ds", "y"]]
-    model = Prophet()
+    model = Prophet(seasonality_mode=seasonality_mode)
     if add_holidays:
         model.add_country_holidays(country_name="US")
     if monthly_steps:
         dummies = month_dummies(series["ds"])
         for name in dummies.columns:
-            model.add_regressor(name)
+            model.add_regressor(name, mode=seasonality_mode)
         series = pd.concat([series.reset_index(drop=True), dummies.reset_index(drop=True)], axis=1)
     model.fit(series)
     future = model.make_future_dataframe(periods=periods)
