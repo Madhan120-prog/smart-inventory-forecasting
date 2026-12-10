@@ -176,6 +176,36 @@ the busy series. Prophet's smooth yearly seasonality can't fit a sharp, week-lon
 try is a holiday regressor or a feature built from total sales across all series.
 Reproduce with `python scripts/residuals.py` (needs Prophet; writes `outputs/residual_profile.csv` and `outputs/residual_weekly_common.csv`).
 
+### Why monthly steps?
+US holidays don't fix that miss (`fit_forecast(add_holidays=True)`: median WAPE 13.85% → 13.96% on the 50-series
+sample), because the drop isn't at Thanksgiving. It starts on **1 December every year**, and the whole dataset moves in
+month-sized steps. Average daily sales in each month, as a multiple of that year's average:
+
+| Year | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|-----:|----:|----:|----:|----:|----:|----:|----:|----:|----:|----:|----:|----:|
+| 2013 | 0.67 | 0.75 | 0.92 | 1.05 | 1.13 | 1.22 | 1.27 | 1.14 | 1.06 | 0.97 | 1.06 | 0.75 |
+| 2015 | 0.68 | 0.75 | 0.90 | 1.05 | 1.14 | 1.20 | 1.28 | 1.14 | 1.05 | 0.98 | 1.06 | 0.75 |
+| 2017 | 0.68 | 0.75 | 0.90 | 1.06 | 1.12 | 1.21 | 1.28 | 1.13 | 1.06 | 0.98 | 1.05 | 0.76 |
+
+The multipliers are nearly the same every year, and they are percentages of a level that keeps growing. Prophet's smooth
+yearly curve blurs the step from November (1.06) to December (0.75). `fit_forecast(monthly_steps=True,
+seasonality_mode="multiplicative")` adds one 0/1 regressor per month (`month_dummies`) as a percentage effect.
+Months are known in advance, so this is safe for real forecasts. Mean residual across the 50-series sample, as % of sales:
+
+| Week ending | Plain | US holidays | Monthly (additive) | Monthly (multiplicative) |
+|------------:|------:|------------:|-------------------:|-------------------------:|
+| 2017-11-26 | +3.90 | +3.00 | +0.20 | +1.41 |
+| 2017-12-10 | −9.49 | −9.10 | −5.25 | **−0.45** |
+| 2017-12-31 | −3.76 | −3.80 | −4.16 | +1.88 |
+| Median WAPE | 13.85 | 13.96 | 13.36 | **13.08** |
+
+**On all 500 series** (`python scripts/backtest_all.py --monthly multiplicative`, writes
+`outputs/backtest_mape_monthly_multiplicative.csv`), multiplicative monthly steps beat plain Prophet on **436 of 500**:
+median WAPE **12.2% → 11.5%**, median MAPE 13.2% → 12.1%, and still 500/500 against the baseline. Against the Poisson
+noise floor (`python scripts/noise_floor.py --input outputs/backtest_mape_monthly_multiplicative.csv`), the median
+ratio falls from **1.10× to 1.04×** (481 of 500 series within 1.2×; 1.17× → 1.08× on the 20 busiest series), so most
+of the gap above pure noise is gone.
+
 ---
 
 ## 🛠️ Tools & Libraries Used  
@@ -198,8 +228,9 @@ smart-inventory-forecasting/
 │   ├── 01_automobile_demand_forecast.ipynb
 │   └── 02_store_item_demand_forecast.ipynb
 ├── scripts/
-│   ├── backtest_all.py          # the same backtest on all 500 series
+│   ├── backtest_all.py          # the same backtest on all 500 series (--monthly for month steps)
 │   ├── compare_baseline.py      # Prophet vs seasonal-naive backtest
+│   ├── holiday_effect.py        # plain vs holidays vs monthly steps on 50 series
 │   ├── noise_floor.py           # Prophet WAPE vs the Poisson noise floor
 │   ├── plot_forecasts.py        # renders the forecast charts in outputs/
 │   ├── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
@@ -212,9 +243,11 @@ smart-inventory-forecasting/
 │   └── sample_submission.csv
 ├── outputs/
 │   ├── backtest_mape.csv
+│   ├── backtest_mape_monthly_multiplicative.csv
 │   ├── backtest_mape_distribution.png
 │   ├── baseline_comparison.csv
 │   ├── noise_floor.csv
+│   ├── noise_floor_monthly_multiplicative.csv
 │   ├── residual_profile.csv
 │   ├── residual_weekly_common.csv
 │   ├── residuals_worst.png

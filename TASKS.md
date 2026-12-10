@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-09._
+_Last updated by the weekly review routine: 2026-12-10._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -131,18 +131,28 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       percentage of a growing level.
       Tests: 30 passed with Prophet; ruff and mypy clean.
 
+- [x] Multiplicative monthly steps, checked on all 500 series (2026-12-10). `fit_forecast(..., seasonality_mode=
+      "additive"|"multiplicative")` is passed to `Prophet(...)` and to the month regressors (`mode=`); an unknown mode
+      raises `ValueError` before Prophet is imported. 2 new tests: the bad-mode error (no Prophet) and a Prophet test where a
+      50% December drop on a doubling level fits as ~0.5× in both 2015 and 2017. `scripts/holiday_effect.py` has a
+      `monthly_mult` variant; `scripts/backtest_all.py --monthly {additive,multiplicative}` and
+      `scripts/noise_floor.py --input ...` write suffixed files, so the plain-Prophet outputs are unchanged (checked).
+      **50-series sample:** week ending 2017-12-10 −5.25% → **−0.45%**, median WAPE 13.36% → **13.08%** (both success
+      criteria met). Multiplicative beats additive on only 27/50 series and runs ~+1.5–1.9% high in late December.
+      **All 500 series:** better than plain Prophet on **436/500**, median WAPE 12.2% → **11.5%**, MAPE 13.2% → 12.1%,
+      noise-floor ratio **1.10× → 1.04×** (481/500 within 1.2×). README has a new "Why monthly steps?" section with the
+      month-multiplier table and before/after weekly residuals. Tests: 32 passed with Prophet; ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-09: the branch is now 21 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-10: the branch is now 23 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Make the monthly steps multiplicative and check all 500 series.** In `fit_forecast`, add a
-      `seasonality_mode: Literal["additive", "multiplicative"] = "additive"` argument, pass it to `Prophet(...)`, and add
-      the month regressors with `mode=seasonality_mode`. Add a `monthly_mult` variant to `scripts/holiday_effect.py`.
-      Success = the week ending 2017-12-10 moves from −5.25% to within ±3% and median WAPE goes below 13.36%.
-      Then add a `--monthly` flag to `scripts/backtest_all.py` (pass `partial(fit_forecast, monthly_steps=True)` as
-      `forecaster`), re-run on all 500 series, and update the README's results table and the noise-floor ratio (was 1.10×).
-- [ ] Add a README section "Why monthly steps?" with the month-multiplier table and the before/after weekly residuals.
+- [ ] **Make monthly steps the default in the notebook/forecast path.** `build_forecast_summary` and
+      `scripts/plot_forecasts.py` still use plain Prophet. Pass `partial(fit_forecast, monthly_steps=True,
+      seasonality_mode="multiplicative")`, re-render the charts, and update `store1_top5_forecast_summary.csv` (the
+      Prophet smoke test's expected row will change, so update it in the same commit).
+- [ ] (Optional, small) Check the 64 series where monthly steps were worse: are they low-volume (noise) or a pattern?
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
