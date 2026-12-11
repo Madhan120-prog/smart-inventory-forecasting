@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-10._
+_Last updated by the weekly review routine: 2026-12-11._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -143,15 +143,27 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       noise-floor ratio **1.10× → 1.04×** (481/500 within 1.2×). README has a new "Why monthly steps?" section with the
       month-multiplier table and before/after weekly residuals. Tests: 32 passed with Prophet; ruff and mypy clean.
 
+- [x] Monthly steps are now the default forecast path (2026-12-11). New `fit_monthly_forecast(df, periods)` in
+      `forecast.py` (= `fit_forecast(..., monthly_steps=True, seasonality_mode="multiplicative")`); `build_forecast_summary`
+      uses it when no `forecaster` is given, and `scripts/plot_forecasts.py` fits the same model. Re-executed
+      `02_store_item_demand_forecast.ipynb` top to bottom (nbconvert) and re-rendered the store 1 item 1/15 forecast and
+      components charts. `store1_top5_forecast_summary.csv` changed: each item's Jan–Mar forecast is now 9–13% below
+      its Oct–Dec average (was 5–8%), the same item order. The Prophet smoke test reads that CSV, so it updates with it.
+      2 new tests: the default forecaster is `fit_monthly_forecast` (monkeypatched, no Prophet) and a Prophet test that a
+      50% December step fits as ~0.5× November. Tests: 34 passed with Prophet; 27 passed, 7 skipped without (CI setup);
+      ruff and mypy clean.
+      **Spotted:** in the new components chart the yearly Fourier curve still wiggles ±20% on top of the month steps, so
+      the two terms overlap. See the next step.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-10: the branch is now 23 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-11: the branch is now 24 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Make monthly steps the default in the notebook/forecast path.** `build_forecast_summary` and
-      `scripts/plot_forecasts.py` still use plain Prophet. Pass `partial(fit_forecast, monthly_steps=True,
-      seasonality_mode="multiplicative")`, re-render the charts, and update `store1_top5_forecast_summary.csv` (the
-      Prophet smoke test's expected row will change, so update it in the same commit).
+- [ ] **Try monthly steps with a weaker yearly curve.** Add a `yearly_seasonality` argument to `fit_forecast` (pass it to
+      `Prophet(...)`), then add `yearly_off` (False) and `yearly_low` (e.g. 3) variants to `scripts/holiday_effect.py`
+      next to `monthly_mult`. Success = median WAPE on the 50-series sample at or below 13.08% with a smoother components
+      chart. If one wins, switch `fit_monthly_forecast` to it and re-run `scripts/backtest_all.py --monthly multiplicative`.
 - [ ] (Optional, small) Check the 64 series where monthly steps were worse: are they low-volume (noise) or a pattern?
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.

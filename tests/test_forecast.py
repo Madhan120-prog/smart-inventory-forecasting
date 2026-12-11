@@ -204,8 +204,38 @@ def test_build_forecast_summary_with_stub_forecaster():
     assert summary.loc[0].to_dict() == {"Item ID": 3, "Past Sales": 30.0, "Forecasted Sales": 33.0, "Change": 3.0}
 
 
+def test_build_forecast_summary_defaults_to_fit_monthly_forecast(monkeypatch):
+    """Without a forecaster argument, the summary uses the monthly-steps model (no Prophet needed)."""
+    import forecast
+
+    calls = []
+
+    def fake_monthly(history: pd.DataFrame, periods: int) -> pd.DataFrame:
+        calls.append(periods)
+        return pd.DataFrame({"yhat": [history["sales"].iloc[-1]] * periods})
+
+    monkeypatch.setattr(forecast, "fit_monthly_forecast", fake_monthly)
+    summary = forecast.build_forecast_summary(_store_data(), store=1, items=[1, 2], periods=5)
+    assert calls == [5, 5]
+    assert len(summary) == 2
+
+
+def test_fit_monthly_forecast_adds_multiplicative_month_steps():
+    pytest.importorskip("prophet")
+    from forecast import fit_monthly_forecast
+
+    dates = pd.date_range("2016-01-01", "2017-12-31", freq="D")
+    df = pd.DataFrame({"date": dates, "sales": [10.0 if d.month == 12 else 20.0 for d in dates]})
+    out = fit_monthly_forecast(df, periods=0)
+    assert "month_12" in out.columns
+    assert "multiplicative_terms" in out.columns
+    december = out[out["ds"].dt.month == 12]["yhat"].mean()
+    november = out[out["ds"].dt.month == 11]["yhat"].mean()
+    assert december / november == pytest.approx(0.5, abs=0.1)
+
+
 def test_build_forecast_summary_with_prophet_matches_committed_output():
-    """End-to-end smoke test: the notebook's real Prophet path on store 1, item 1.
+    """End-to-end smoke test: the notebook's real Prophet path (monthly steps) on store 1, item 1.
 
     Re-derives one row of outputs/store1_top5_forecast_summary.csv from data/train.csv,
     so a change to forecast.py or the pinned Prophet version that shifts results is caught.

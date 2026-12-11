@@ -21,12 +21,15 @@ COMPONENTS_SERIES = (1, 1)  # pair whose trend/weekly/yearly components go in th
 def plot_store_items(data: pd.DataFrame) -> None:
     for store, item in SERIES:
         history = select_series(data, store, item)
-        model, forecast = fit_forecast(history, periods=90, return_model=True)
+        # Same settings as forecast.fit_monthly_forecast (the project default), plus the model for plot_components.
+        model, forecast = fit_forecast(
+            history, periods=90, return_model=True, monthly_steps=True, seasonality_mode="multiplicative"
+        )
         out = plot_forecast(
             history.tail(365),
             forecast[forecast["ds"] >= history["date"].iloc[-365]],
             ROOT / "outputs" / f"store{store}_item{item}_forecast.png",
-            title=f"Store {store}, item {item}: last year + 90-day Prophet forecast",
+            title=f"Store {store}, item {item}: last year + 90-day Prophet forecast (monthly steps)",
         )
         print(f"wrote {out.relative_to(ROOT)}")
         if (store, item) == COMPONENTS_SERIES:

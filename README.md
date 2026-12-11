@@ -87,14 +87,19 @@ For **Store 1**, the model predicted that:
 
 ### 🖼️ Forecast Components Example  
 ![Store 1, item 1 components: trend, weekly and yearly](outputs/store1_item1_components.png)  
-*Prophet's trend (top), weekly (middle) and yearly (bottom) components for Store 1, item 1: steady growth
-from 2013 to 2018, a Monday low and Sunday high each week, and a mid-summer peak each year.*
+*Components of the default model (Prophet with multiplicative monthly steps, see "Why monthly steps?" below) for
+Store 1, item 1: steady growth from 2013 to 2018 (trend), a Monday low and Sunday high each week (weekly), and the
+month-of-year steps (bottom panel) carrying the yearly shape: lowest in January, peaking in June–July, and the drop on
+1 December. The smooth yearly curve (third panel) is now only a leftover ±20% wiggle on top of the steps.*
 
 ### 🧾 Forecast Result  
 ![Store 1, item 1 forecast](outputs/store1_item1_forecast.png)  
 ![Store 1, item 15 forecast](outputs/store1_item15_forecast.png)  
-*Last year of observed sales (grey) and the 90-day Prophet forecast with its uncertainty band (blue) for two Store 1 items.
-Regenerate with `python scripts/plot_forecasts.py`. The top-5 table is in `outputs/store1_top5_forecast_summary.csv`.*
+*Last year of observed sales (grey) and the 90-day forecast with its uncertainty band (blue) for two Store 1 items, from
+the default model (`forecast.fit_monthly_forecast`: Prophet with multiplicative monthly steps). Regenerate with
+`python scripts/plot_forecasts.py`. The top-5 table is in `outputs/store1_top5_forecast_summary.csv`: with monthly steps
+every item's Jan–Mar 2018 forecast is 9–13% below its Oct–Dec 2017 average (plain Prophet said 5–8%), because January–March
+are the year's lowest months.*
 
 ---
 

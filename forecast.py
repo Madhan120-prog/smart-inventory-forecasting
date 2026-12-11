@@ -89,6 +89,16 @@ def fit_forecast(
     return (model, forecast) if return_model else forecast
 
 
+def fit_monthly_forecast(df: pd.DataFrame, periods: int = 90) -> pd.DataFrame:
+    """The project's default forecaster: Prophet with multiplicative month-of-year steps.
+
+    Same as ``fit_forecast(df, periods, monthly_steps=True, seasonality_mode="multiplicative")``.
+    On all 500 store-item series this beat plain Prophet on 436/500 (median WAPE 12.2% -> 11.5%);
+    see the README's "Why monthly steps?" section.
+    """
+    return fit_forecast(df, periods, monthly_steps=True, seasonality_mode="multiplicative")
+
+
 def month_dummies(dates: pd.Series) -> pd.DataFrame:
     """One 0/1 column per calendar month, ``month_2`` .. ``month_12``.
 
@@ -128,14 +138,15 @@ def build_forecast_summary(
     """Forecast each item in ``store`` and tabulate past vs forecasted mean sales.
 
     This is the per-item loop from the notebook. ``forecaster`` defaults to
-    :func:`fit_forecast` (Prophet); tests pass a cheap stand-in instead.
+    :func:`fit_monthly_forecast` (Prophet with multiplicative monthly steps); pass
+    :func:`fit_forecast` for plain Prophet. Tests pass a cheap stand-in instead.
 
     Returns:
         Columns ``Item ID``, ``Past Sales``, ``Forecasted Sales``, ``Change``,
         sorted by ``Change`` descending (the layout of
         ``outputs/store1_top5_forecast_summary.csv``).
     """
-    fit = forecaster or fit_forecast
+    fit = forecaster or fit_monthly_forecast
     rows = []
     for item in items:
         history = select_series(data, store, item)
