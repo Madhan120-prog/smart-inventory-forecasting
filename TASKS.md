@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-11._
+_Last updated by the weekly review routine: 2026-12-12._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -155,15 +155,27 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       **Spotted:** in the new components chart the yearly Fourier curve still wiggles ±20% on top of the month steps, so
       the two terms overlap. See the next step.
 
+- [x] Weaker yearly curve on top of monthly steps (2026-12-12). `fit_forecast(..., yearly_seasonality="auto"|False|int)`
+      is passed to `Prophet(yearly_seasonality=...)`; 0, negative ints and other strings raise `ValueError` before Prophet is
+      imported. `scripts/holiday_effect.py` has two new variants on top of `monthly_mult`: `yearly_off` (no Fourier
+      curve) and `yearly_low` (3 terms); `outputs/holiday_wape.csv` / `holiday_weekly_common.csv` gain those columns
+      (the existing columns are unchanged). 2 new tests (4 cases): bad values rejected (no Prophet), and a Prophet test
+      that `False` drops the `yearly` component while month steps still fit the December drop, and `3` sets fourier_order 3.
+      **50-series sample:** median WAPE `monthly_mult` 13.08% → **12.88%** (`yearly_off`) / 12.92% (`yearly_low`);
+      better on 36/50 and 37/50 series; shared residual variance 0.036 → 0.035; week ending 2017-12-10 −0.45% → −0.19%.
+      Success criterion met by both; `yearly_off` is best and simplest (month steps carry the yearly shape on their own).
+      Tests: 38 passed with Prophet; ruff and mypy clean.
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-11: the branch is now 24 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-12: the branch is now 25 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Try monthly steps with a weaker yearly curve.** Add a `yearly_seasonality` argument to `fit_forecast` (pass it to
-      `Prophet(...)`), then add `yearly_off` (False) and `yearly_low` (e.g. 3) variants to `scripts/holiday_effect.py`
-      next to `monthly_mult`. Success = median WAPE on the 50-series sample at or below 13.08% with a smoother components
-      chart. If one wins, switch `fit_monthly_forecast` to it and re-run `scripts/backtest_all.py --monthly multiplicative`.
+- [ ] **Confirm `yearly_off` on all 500 series, then make it the default.** Run
+      `python scripts/backtest_all.py --monthly multiplicative` with `fit_monthly_forecast` temporarily using
+      `yearly_seasonality=False` (or add a `--yearly off` flag to the script so both results are kept). Success = median
+      WAPE below 11.5% and better than the current default on most series. If it holds, set it in `fit_monthly_forecast`,
+      re-run the notebook and `scripts/plot_forecasts.py`, and check the components chart no longer shows a yearly wiggle.
 - [ ] (Optional, small) Check the 64 series where monthly steps were worse: are they low-volume (noise) or a pattern?
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.

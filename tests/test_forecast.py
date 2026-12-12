@@ -82,6 +82,32 @@ def test_fit_forecast_rejects_unknown_seasonality_mode():
         fit_forecast(df, seasonality_mode="geometric")  # type: ignore[call-overload]
 
 
+@pytest.mark.parametrize("bad", [0, -3, "yes"])
+def test_fit_forecast_rejects_bad_yearly_seasonality(bad):
+    from forecast import fit_forecast
+
+    df = pd.DataFrame({"date": pd.date_range("2017-01-01", periods=10), "sales": 1.0})
+    with pytest.raises(ValueError, match="yearly_seasonality"):
+        fit_forecast(df, yearly_seasonality=bad)
+
+
+def test_fit_forecast_yearly_seasonality_off_or_low():
+    pytest.importorskip("prophet")
+    from forecast import fit_forecast
+
+    dates = pd.date_range("2015-01-01", "2017-12-31")
+    df = pd.DataFrame({"date": dates, "sales": [10.0 if d.month == 12 else 20.0 for d in dates]})
+    model, out = fit_forecast(df, periods=0, return_model=True, monthly_steps=True, yearly_seasonality=False)
+    assert "yearly" not in model.seasonalities
+    assert "yearly" not in out.columns
+    # Month steps alone still fit the December drop.
+    by_day = out.set_index("ds")["yhat"]
+    assert by_day["2017-11-30"] - by_day["2017-12-01"] == pytest.approx(10.0, abs=1.5)
+
+    model, _ = fit_forecast(df, periods=0, return_model=True, yearly_seasonality=3)
+    assert model.seasonalities["yearly"]["fourier_order"] == 3
+
+
 def test_fit_forecast_multiplicative_month_steps_scale_with_level():
     pytest.importorskip("prophet")
     from forecast import fit_forecast

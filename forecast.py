@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 Forecaster = Callable[[pd.DataFrame, int], pd.DataFrame]
 SeasonalityMode = Literal["additive", "multiplicative"]
+YearlySeasonality = bool | int | Literal["auto"]
 
 
 @overload
@@ -23,6 +24,7 @@ def fit_forecast(
     add_holidays: bool = ...,
     monthly_steps: bool = ...,
     seasonality_mode: SeasonalityMode = ...,
+    yearly_seasonality: YearlySeasonality = ...,
 ) -> pd.DataFrame: ...
 
 
@@ -35,6 +37,7 @@ def fit_forecast(
     add_holidays: bool = ...,
     monthly_steps: bool = ...,
     seasonality_mode: SeasonalityMode = ...,
+    yearly_seasonality: YearlySeasonality = ...,
 ) -> tuple[Prophet, pd.DataFrame]: ...
 
 
@@ -45,6 +48,7 @@ def fit_forecast(
     add_holidays: bool = False,
     monthly_steps: bool = False,
     seasonality_mode: SeasonalityMode = "additive",
+    yearly_seasonality: YearlySeasonality = "auto",
 ) -> pd.DataFrame | tuple[Prophet, pd.DataFrame]:
     """Fit a Prophet model on one series and forecast ``periods`` days ahead.
 
@@ -63,6 +67,11 @@ def fit_forecast(
             Applies to the weekly/yearly seasonality and to the month regressors, so with
             ``"multiplicative"`` a month step is a percentage of the trend level rather
             than a fixed number of units.
+        yearly_seasonality: Passed to ``Prophet(yearly_seasonality=...)``: ``"auto"``
+            (Prophet's default, 10 Fourier terms on 2+ years of data), ``False`` to turn the
+            smooth yearly curve off, or an int for that many Fourier terms (fewer = smoother).
+            Useful with ``monthly_steps=True``, where the month steps already carry most of
+            the yearly shape and the Fourier curve can overlap them.
 
     Returns:
         Prophet's forecast frame (``ds``, ``yhat``, ``yhat_lower``, ...) covering
@@ -70,10 +79,16 @@ def fit_forecast(
     """
     if seasonality_mode not in ("additive", "multiplicative"):
         raise ValueError(f"seasonality_mode must be 'additive' or 'multiplicative', got {seasonality_mode!r}")
+    if not (
+        yearly_seasonality == "auto"
+        or isinstance(yearly_seasonality, bool)
+        or (isinstance(yearly_seasonality, int) and yearly_seasonality > 0)
+    ):
+        raise ValueError(f"yearly_seasonality must be 'auto', a bool or a positive int, got {yearly_seasonality!r}")
     from prophet import Prophet  # imported lazily so helpers work without it
 
     series = df.rename(columns={"date": "ds", "sales": "y"})[["ds", "y"]]
-    model = Prophet(seasonality_mode=seasonality_mode)
+    model = Prophet(seasonality_mode=seasonality_mode, yearly_seasonality=yearly_seasonality)
     if add_holidays:
         model.add_country_holidays(country_name="US")
     if monthly_steps:
