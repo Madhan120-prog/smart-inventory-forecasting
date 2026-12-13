@@ -166,6 +166,15 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       Success criterion met by both; `yearly_off` is best and simplest (month steps carry the yearly shape on their own).
       Tests: 38 passed with Prophet; ruff and mypy clean.
 
+## Weekly review (2026-12-13)
+- **Progress since 2026-12-06 (6 commits):** residual check found a calendar miss that all series share → US holidays
+  didn't fix it → month-of-year steps did → multiplicative steps made the default (all 500 series: median WAPE
+  12.2% → 11.5%, noise-floor ratio 1.10× → 1.04×) → turning off the yearly curve looks better again on the 50-series sample (13.08% → 12.88%).
+- **Stalled:** `main` still hasn't changed since 2025-11-10. The branch is now 25 commits ahead and has never had a PR. Elsewhere in the
+  portfolio, `tigermind` has 4 unmerged branches sitting on top of `main` (`ci-unit-tests` 7, `local-llm-fallback` 5,
+  `typed-guardrails` 3, `tests-chunk` 2 commits ahead; `main` last changed 2026-10-01).
+- **This week's focus:** (1) merge this branch into `main`; (2) confirm `yearly_off` on all 500 series and make it the default (both below).
+
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
