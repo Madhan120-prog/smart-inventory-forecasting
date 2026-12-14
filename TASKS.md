@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-12._
+_Last updated by the weekly review routine: 2026-12-14._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -166,6 +166,22 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       Success criterion met by both; `yearly_off` is best and simplest (month steps carry the yearly shape on their own).
       Tests: 38 passed with Prophet; ruff and mypy clean.
 
+- [x] `yearly_off` checked on all 500 series (2026-12-14). `scripts/backtest_all.py --monthly multiplicative --yearly off`
+      (new flag; `--yearly off` without `--monthly` is rejected) writes `outputs/backtest_mape_monthly_multiplicative_yearly_off.csv`;
+      `scripts/noise_floor.py --input ...` writes the matching `noise_floor_..._yearly_off.csv` / `.png`. Existing outputs unchanged.
+      **Result:** better than the current default (`monthly_mult`) on **348/500** series, but only by a median **0.085** WAPE points
+      (mean 0.10). Median WAPE **11.51%** vs 11.50% (so the "median below 11.5%" criterion is *not* met), median MAPE 12.08% → 11.96%,
+      noise-floor ratio 1.04× (unchanged), Prophet still wins 500/500 vs seasonal naive. The 50-series gain (13.08% → 12.88%) mostly
+      didn't carry over: it's a consistent but tiny improvement. **Default left as is**; see the decision item below.
+      Tests: 38 passed with Prophet; ruff and mypy clean.
+
+## Weekly review (2026-12-14)
+- **Progress since 2026-12-13:** ran the planned 500-series `yearly_off` check (above). Consistent but tiny gain; the default is unchanged.
+- **Stalled:** `main` still hasn't changed since 2025-11-10; `feat/forecast-module` is now 28 commits ahead with no PR.
+  `tigermind` still has unmerged branches on top of `main` (last changed 2026-10-01): `ci-unit-tests` 7, `local-llm-fallback` 5,
+  `phase-5-eval-ci` 4, `typed-guardrails` 3, `tests-chunk` 2 commits ahead.
+- **This week's focus:** (1) merge this branch into `main`; (2) decide on `yearly_off` and close out the accuracy work, then move to the dashboard.
+
 ## Weekly review (2026-12-13)
 - **Progress since 2026-12-06 (6 commits):** residual check found a calendar miss that all series share → US holidays
   didn't fix it → month-of-year steps did → multiplicative steps made the default (all 500 series: median WAPE
@@ -178,13 +194,13 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-12: the branch is now 25 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-14: the branch is now 28 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Confirm `yearly_off` on all 500 series, then make it the default.** Run
-      `python scripts/backtest_all.py --monthly multiplicative` with `fit_monthly_forecast` temporarily using
-      `yearly_seasonality=False` (or add a `--yearly off` flag to the script so both results are kept). Success = median
-      WAPE below 11.5% and better than the current default on most series. If it holds, set it in `fit_monthly_forecast`,
-      re-run the notebook and `scripts/plot_forecasts.py`, and check the components chart no longer shows a yearly wiggle.
+- [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
+      median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
+      the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in
+      `fit_monthly_forecast`, update its docstring numbers, re-run the notebook and `scripts/plot_forecasts.py`, and check the
+      components chart has no yearly panel. Either way, stop tuning: the ratio to the Poisson noise floor is already 1.04×.
 - [ ] (Optional, small) Check the 64 series where monthly steps were worse: are they low-volume (noise) or a pattern?
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
