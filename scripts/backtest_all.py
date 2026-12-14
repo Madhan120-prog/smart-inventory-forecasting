@@ -2,11 +2,14 @@
 
 Usage:
     python scripts/backtest_all.py [--holdout 90] [--limit N] [--monthly {additive,multiplicative}]
+                                   [--yearly off]
 
 Writes outputs/backtest_mape.csv (one row per series, MAPE and WAPE) and prints a win count.
 With --monthly, Prophet gets month-of-year step regressors (``fit_forecast(monthly_steps=True)``)
 in the given seasonality mode, and the result goes to outputs/backtest_mape_monthly_<mode>.csv
-so the plain-Prophet results stay untouched.
+so the plain-Prophet results stay untouched. With --monthly and --yearly off, Prophet's smooth
+yearly Fourier curve is also turned off (``yearly_seasonality=False``) and the file name gets a
+``_yearly_off`` suffix.
 """
 from __future__ import annotations
 
@@ -34,7 +37,15 @@ def main() -> None:
         default=None,
         help="add month-of-year step regressors to Prophet in this seasonality mode",
     )
+    parser.add_argument(
+        "--yearly",
+        choices=["auto", "off"],
+        default="auto",
+        help="with --monthly: 'off' turns off Prophet's yearly Fourier curve",
+    )
     args = parser.parse_args()
+    if args.yearly == "off" and not args.monthly:
+        parser.error("--yearly off needs --monthly (the month steps carry the yearly shape)")
 
     logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
     logging.getLogger("prophet").setLevel(logging.WARNING)
@@ -43,8 +54,15 @@ def main() -> None:
     forecaster: Forecaster | None = None
     out = ROOT / "outputs" / "backtest_mape.csv"
     if args.monthly:
-        forecaster = partial(fit_forecast, monthly_steps=True, seasonality_mode=args.monthly)
-        out = ROOT / "outputs" / f"backtest_mape_monthly_{args.monthly}.csv"
+        yearly_off = args.yearly == "off"
+        forecaster = partial(
+            fit_forecast,
+            monthly_steps=True,
+            seasonality_mode=args.monthly,
+            yearly_seasonality=False if yearly_off else "auto",
+        )
+        suffix = "_yearly_off" if yearly_off else ""
+        out = ROOT / "outputs" / f"backtest_mape_monthly_{args.monthly}{suffix}.csv"
     result = backtest_all(data, holdout=args.holdout, limit=args.limit, forecaster=forecaster)
 
     result.to_csv(out, index=False)
