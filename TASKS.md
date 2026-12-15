@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-14._
+_Last updated by the weekly review routine: 2026-12-15._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -175,6 +175,20 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       didn't carry over: it's a consistent but tiny improvement. **Default left as is**; see the decision item below.
       Tests: 38 passed with Prophet; ruff and mypy clean.
 
+- [x] The 64 series where monthly steps were worse are noise, not a pattern (2026-12-15). `scripts/monthly_losers.py`
+      (reads the two committed `noise_floor*.csv` files, no Prophet) writes `outputs/monthly_steps_losers.csv`.
+      **Result:** the losses are small (median +0.30 WAPE points, max +1.07) next to the gains on the other 436
+      (median −0.76). They lean low-volume: 23 of the 100 lowest-volume series got worse vs 7 of the 100 busiest (median
+      40 vs 53 sales/day), which is where the noise floor is highest. No store has more than 9 of the 64, and no item is worse in more
+      than 4 of the 10 stores, so there is no store- or item-specific pattern to model. Monthly steps stay as they are.
+      ruff clean; mypy clean on the new script.
+
+## Weekly review (2026-12-15)
+- **Progress since 2026-12-14:** no new commits by you. This run closed the optional "64 worse series" item above (noise, not a pattern).
+- **Still stalled:** `main` hasn't changed since 2025-11-10; `feat/forecast-module` is now 29 commits ahead with no PR. This has been
+  the top item every week since October. Accuracy work is done (1.04× the noise floor), so nothing else should go in before the merge.
+- **This week's focus (unchanged, both small):** (1) open and merge the PR; (2) make the `yearly_off` call, then start the Streamlit dashboard.
+
 ## Weekly review (2026-12-14)
 - **Progress since 2026-12-13:** ran the planned 500-series `yearly_off` check (above). Consistent but tiny gain; the default is unchanged.
 - **Stalled:** `main` still hasn't changed since 2025-11-10; `feat/forecast-module` is now 28 commits ahead with no PR.
@@ -194,14 +208,13 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-14: the branch is now 28 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-15: the branch is now 29 commits ahead.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
       the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in
       `fit_monthly_forecast`, update its docstring numbers, re-run the notebook and `scripts/plot_forecasts.py`, and check the
       components chart has no yearly panel. Either way, stop tuning: the ratio to the Poisson noise floor is already 1.04×.
-- [ ] (Optional, small) Check the 64 series where monthly steps were worse: are they low-volume (noise) or a pattern?
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
