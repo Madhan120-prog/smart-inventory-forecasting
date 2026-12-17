@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-15._
+_Last updated by the weekly review routine: 2026-12-17._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -183,6 +183,18 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       than 4 of the 10 stores, so there is no store- or item-specific pattern to model. Monthly steps stay as they are.
       ruff clean; mypy clean on the new script.
 
+## Weekly review (2026-12-17)
+- **Progress since 2026-12-15:** no new commits in any portfolio repo (this one, `tigermind`, `integrated-patient-system`).
+- **Health check today:** `feat/forecast-module` is 29 commits ahead of `main` and 0 behind, so it merges as a plain fast-forward
+  with no conflicts. Without Prophet: 30 tests pass, 8 skip, and `ruff check .` is clean.
+- **Still stalled:** the same merge blocker as every week since October. This run made no code changes on purpose:
+  adding more commits to an unmerged branch only makes the PR bigger.
+- **This week's focus (2 steps, ~10 min total):**
+  1. Open the PR in one click: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main...feat/forecast-module?expand=1
+     Suggested title: *"Forecast module, tests/CI, 500-series backtest and monthly-step seasonality"*. Wait for the green check, then merge.
+  2. Make the `yearly_off` call (recommendation: keep the current default and close out accuracy work), then start the Streamlit dashboard
+     as the first change on a fresh branch off the merged `main`.
+
 ## Weekly review (2026-12-15)
 - **Progress since 2026-12-14:** no new commits by you. This run closed the optional "64 worse series" item above (noise, not a pattern).
 - **Still stalled:** `main` hasn't changed since 2025-11-10; `feat/forecast-module` is now 29 commits ahead with no PR. This has been
@@ -208,7 +220,7 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-15: the branch is now 29 commits ahead.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-17: the branch is 29 commits ahead and fast-forwards cleanly.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
