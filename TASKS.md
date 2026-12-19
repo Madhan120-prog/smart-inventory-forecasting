@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-17._
+_Last updated by the weekly review routine: 2026-12-19._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -183,50 +183,48 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       than 4 of the 10 stores, so there is no store- or item-specific pattern to model. Monthly steps stay as they are.
       ruff clean; mypy clean on the new script.
 
-## Weekly review (2026-12-17)
-- **Progress since 2026-12-15:** no new commits in any portfolio repo (this one, `tigermind`, `integrated-patient-system`).
-- **Health check today:** `feat/forecast-module` is 29 commits ahead of `main` and 0 behind, so it merges as a plain fast-forward
-  with no conflicts. Without Prophet: 30 tests pass, 8 skip, and `ruff check .` is clean.
-- **Still stalled:** the same merge blocker as every week since October. This run made no code changes on purpose:
-  adding more commits to an unmerged branch only makes the PR bigger.
-- **This week's focus (2 steps, ~10 min total):**
-  1. Open the PR in one click: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main...feat/forecast-module?expand=1
-     Suggested title: *"Forecast module, tests/CI, 500-series backtest and monthly-step seasonality"*. Wait for the green check, then merge.
-  2. Make the `yearly_off` call (recommendation: keep the current default and close out accuracy work), then start the Streamlit dashboard
-     as the first change on a fresh branch off the merged `main`.
+## Weekly review (2026-12-19)
+- **Progress since 2026-12-17:** no new commits in any portfolio repo (`main` here, `tigermind`, `integrated-patient-system`).
+  Last code change on this branch: 2026-12-15.
+- **Health check today:** `feat/forecast-module` is 30 commits ahead of `main`, 0 behind (plain fast-forward).
+  Without Prophet: 30 passed, 8 skipped; `ruff check .` clean.
+- **Stalled:** the merge, for the 9th week running. No code changes this run, so the PR doesn't grow.
+  `tigermind` also has 5 unmerged branches on top of `main` (`ci-unit-tests` 7, `local-llm-fallback` 5,
+  `phase-5-eval-ci` 4, `typed-guardrails` 3, `tests-chunk` 2 commits ahead; newest push 2026-12-08).
+- **This week's focus:** (1) open and merge the PR, using the ready-to-paste text below; (2) on a fresh branch off the merged
+  `main`, write `load_series(store, item)` plus a test. It's the tested data-loading half of the Streamlit dashboard, and it's a
+  ~30-minute learning task (pandas filtering, type hints, pytest fixtures).
 
-## Weekly review (2026-12-15)
-- **Progress since 2026-12-14:** no new commits by you. This run closed the optional "64 worse series" item above (noise, not a pattern).
-- **Still stalled:** `main` hasn't changed since 2025-11-10; `feat/forecast-module` is now 29 commits ahead with no PR. This has been
-  the top item every week since October. Accuracy work is done (1.04× the noise floor), so nothing else should go in before the merge.
-- **This week's focus (unchanged, both small):** (1) open and merge the PR; (2) make the `yearly_off` call, then start the Streamlit dashboard.
+### Ready-to-paste PR
+Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main...feat/forecast-module?expand=1
 
-## Weekly review (2026-12-14)
-- **Progress since 2026-12-13:** ran the planned 500-series `yearly_off` check (above). Consistent but tiny gain; the default is unchanged.
-- **Stalled:** `main` still hasn't changed since 2025-11-10; `feat/forecast-module` is now 28 commits ahead with no PR.
-  `tigermind` still has unmerged branches on top of `main` (last changed 2026-10-01): `ci-unit-tests` 7, `local-llm-fallback` 5,
-  `phase-5-eval-ci` 4, `typed-guardrails` 3, `tests-chunk` 2 commits ahead.
-- **This week's focus:** (1) merge this branch into `main`; (2) decide on `yearly_off` and close out the accuracy work, then move to the dashboard.
+**Title:** Forecast module, tests/CI, 500-series backtest and monthly-step seasonality
 
-## Weekly review (2026-12-13)
-- **Progress since 2026-12-06 (6 commits):** residual check found a calendar miss that all series share → US holidays
-  didn't fix it → month-of-year steps did → multiplicative steps made the default (all 500 series: median WAPE
-  12.2% → 11.5%, noise-floor ratio 1.10× → 1.04×) → turning off the yearly curve looks better again on the 50-series sample (13.08% → 12.88%).
-- **Stalled:** `main` still hasn't changed since 2025-11-10. The branch is now 25 commits ahead and has never had a PR. Elsewhere in the
-  portfolio, `tigermind` has 4 unmerged branches sitting on top of `main` (`ci-unit-tests` 7, `local-llm-fallback` 5,
-  `typed-guardrails` 3, `tests-chunk` 2 commits ahead; `main` last changed 2026-10-01).
-- **This week's focus:** (1) merge this branch into `main`; (2) confirm `yearly_off` on all 500 series and make it the default (both below).
+**Body:**
+> - Moves the forecasting logic out of the notebooks into `forecast.py` (typed, mypy-checked); both notebooks import it.
+> - Adds pytest (38 tests with Prophet) plus a GitHub Actions workflow running pytest, ruff and mypy.
+> - Backtests all 500 store-item series: Prophet beats seasonal naive on 500/500.
+> - Multiplicative month-of-year steps are the new default: median WAPE 12.2% → 11.5%, 1.04× the Poisson noise floor.
+> - README: real charts, "Why monthly steps?" section, how to run.
+
+## Earlier weekly reviews (2026-12-13 to 2026-12-17, condensed)
+- 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
+- 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
+- 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
+- 12-17: no changes; merge flagged as the only blocker.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-17: the branch is 29 commits ahead and fast-forwards cleanly.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-19: the branch is 30 commits ahead and fast-forwards cleanly; PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
       the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in
       `fit_monthly_forecast`, update its docstring numbers, re-run the notebook and `scripts/plot_forecasts.py`, and check the
       components chart has no yearly panel. Either way, stop tuning: the ratio to the Poisson noise floor is already 1.04×.
+- [ ] (Then, first small step) `load_series(data, store, item) -> pd.DataFrame` in `forecast.py`, returning `ds`/`y` for one
+      pair and raising `ValueError` for an unknown store/item, with 2 tests on a tiny in-memory frame (no Prophet).
 - [ ] (Then) Streamlit dashboard: a store/item picker showing `plot_forecast`, the series' row from
       `outputs/noise_floor.csv`, and the top-N table. Keep data loading in a tested function and Streamlit code in `app.py`.
 - [ ] (Optional) Add `mase` (error scaled by the in-sample seasonal-naive error) as a third metric.
