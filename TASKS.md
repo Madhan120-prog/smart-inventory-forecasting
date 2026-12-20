@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-19._
+_Last updated by the weekly review routine: 2026-12-20._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -183,17 +183,15 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       than 4 of the 10 stores, so there is no store- or item-specific pattern to model. Monthly steps stay as they are.
       ruff clean; mypy clean on the new script.
 
-## Weekly review (2026-12-19)
-- **Progress since 2026-12-17:** no new commits in any portfolio repo (`main` here, `tigermind`, `integrated-patient-system`).
-  Last code change on this branch: 2026-12-15.
-- **Health check today:** `feat/forecast-module` is 30 commits ahead of `main`, 0 behind (plain fast-forward).
-  Without Prophet: 30 passed, 8 skipped; `ruff check .` clean.
-- **Stalled:** the merge, for the 9th week running. No code changes this run, so the PR doesn't grow.
-  `tigermind` also has 5 unmerged branches on top of `main` (`ci-unit-tests` 7, `local-llm-fallback` 5,
-  `phase-5-eval-ci` 4, `typed-guardrails` 3, `tests-chunk` 2 commits ahead; newest push 2026-12-08).
-- **This week's focus:** (1) open and merge the PR, using the ready-to-paste text below; (2) on a fresh branch off the merged
-  `main`, write `load_series(store, item)` plus a test. It's the tested data-loading half of the Streamlit dashboard, and it's a
-  ~30-minute learning task (pandas filtering, type hints, pytest fixtures).
+## Weekly review (2026-12-20)
+- **Progress since 2026-12-19:** none. No new commits in `main` or `feat/forecast-module` here, in `tigermind`
+  (newest push 2026-12-08) or in `integrated-patient-system` (newest 2026-12-03). Last code change on this branch: 2026-12-15.
+- **Health check today:** still 30 commits ahead of `main`, 0 behind (plain fast-forward).
+  Without Prophet: `python -m pytest` gives 30 passed, 8 skipped; `ruff check .` clean. (Run it as `python -m pytest`
+  from the repo root. A bare `pytest` in a fresh venv can fail with `No module named 'forecast'`.)
+- **Stalled:** the merge, for the 9th week running. No code changes this run, so the PR stays the same size.
+- **This week's focus (unchanged):** (1) open and merge the PR with the text below; (2) on a fresh branch off the merged
+  `main`, add `load_series(data, store, item)` plus 2 tests (spec under "Next step").
 
 ### Ready-to-paste PR
 Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main...feat/forecast-module?expand=1
@@ -207,16 +205,17 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 > - Multiplicative month-of-year steps are the new default: median WAPE 12.2% → 11.5%, 1.04× the Poisson noise floor.
 > - README: real charts, "Why monthly steps?" section, how to run.
 
-## Earlier weekly reviews (2026-12-13 to 2026-12-17, condensed)
+## Earlier weekly reviews (2026-12-13 to 2026-12-19, condensed)
 - 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
 - 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
 - 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
 - 12-17: no changes; merge flagged as the only blocker.
+- 12-19: no changes; added ready-to-paste PR text.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-19: the branch is 30 commits ahead and fast-forwards cleanly; PR text is ready above.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-20: the branch is 30 commits ahead and fast-forwards cleanly; PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
