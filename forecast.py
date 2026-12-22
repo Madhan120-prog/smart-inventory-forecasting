@@ -284,7 +284,7 @@ def holdout_residuals(df: pd.DataFrame, holdout: int = 90, forecaster: Forecaste
     return pd.DataFrame(
         {
             "date": dates,
-            "weekday": dates.dt.weekday,
+            "weekday": dates.dt.day_of_week,
             "actual": actual.astype(float),
             "yhat": predicted.astype(float),
             "residual": actual.astype(float) - predicted.astype(float),
