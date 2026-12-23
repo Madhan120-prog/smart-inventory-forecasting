@@ -4,7 +4,7 @@ Usage:
     python scripts/backtest_all.py [--holdout 90] [--limit N] [--monthly {additive,multiplicative}]
                                    [--yearly off]
 
-Writes outputs/backtest_mape.csv (one row per series, MAPE and WAPE) and prints a win count.
+Writes outputs/backtest_mape.csv (one row per series: MAPE, WAPE and MASE) and prints a win count.
 With --monthly, Prophet gets month-of-year step regressors (``fit_forecast(monthly_steps=True)``)
 in the given seasonality mode, and the result goes to outputs/backtest_mape_monthly_<mode>.csv
 so the plain-Prophet results stay untouched. With --monthly and --yearly off, Prophet's smooth
@@ -69,7 +69,7 @@ def main() -> None:
     wins = int((result["winner"] == "prophet").sum())
     print(f"wrote {out.relative_to(ROOT)}")
     print(f"Prophet beats seasonal naive on {wins} of {len(result)} series")
-    metrics = ["prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape"]
+    metrics = [f"{model}_{m}" for m in ("mape", "wape", "mase") for model in ("prophet", "seasonal_naive")]
     print(result[metrics].describe().round(2).to_string())
 
 

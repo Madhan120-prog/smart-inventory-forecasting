@@ -311,6 +311,35 @@ def test_plot_components_writes_png(tmp_path):
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_mase_hand_computed():
+    from forecast import mase
+
+    # Season 1 on a +1/day history gives a scale of 1; the errors are 1 and 2, so MASE is 1.5.
+    history = pd.Series([1, 2, 3, 4, 5, 6, 7, 8])
+    assert mase(pd.Series([10, 10]), pd.Series([9, 12]), history, season=1) == pytest.approx(1.5)
+    # Season 2 doubles the scale. A holdout-style index must not change the result.
+    history.index = range(100, 108)
+    assert mase(pd.Series([10, 10]), pd.Series([9, 12]), history, season=2) == pytest.approx(0.75)
+
+
+def test_mase_perfect_forecast_is_zero():
+    from forecast import mase
+
+    actual = pd.Series([3.0, 4.0])
+    assert mase(actual, actual, pd.Series([1, 2, 4, 8]), season=1) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("history", "season", "message"),
+    [([5, 5, 5, 5], 1, "undefined"), ([1, 2, 3], 3, "more than 3"), ([1, 2, 3], 0, "at least 1")],
+)
+def test_mase_rejects_unusable_history(history, season, message):
+    from forecast import mase
+
+    with pytest.raises(ValueError, match=message):
+        mase(pd.Series([1.0]), pd.Series([1.0]), pd.Series(history), season=season)
+
+
 def test_backtest_all_with_stub_forecaster():
     from forecast import backtest_all
 
@@ -331,7 +360,8 @@ def test_backtest_all_with_stub_forecaster():
 
     result = backtest_all(data, holdout=7, forecaster=flat_mean)
     assert list(result.columns) == [
-        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape", "winner",
+        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape",
+        "prophet_mase", "seasonal_naive_mase", "winner",
     ]
     assert list(zip(result["store"], result["item"])) == [(1, 1), (1, 2), (2, 1), (2, 2)]
     # Seasonal naive is exact on a perfectly weekly series, so it beats the flat mean everywhere.
@@ -344,6 +374,16 @@ def test_backtest_all_with_stub_forecaster():
 
     limited = backtest_all(data, holdout=7, limit=2, forecaster=flat_mean)
     assert len(limited) == 2
+
+    # Training sales repeat exactly every week, so MASE has no scale: NaN, not a crash.
+    assert result[["prophet_mase", "seasonal_naive_mase"]].isna().all().all()
+
+    # Add 1 x scale per week: the weekly step is the MASE scale, and seasonal naive misses by one step.
+    data["sales"] += [(day // 7) * store * item for store in (1, 2) for item in (1, 2) for day in range(28)]
+    growing = backtest_all(data, holdout=7, forecaster=flat_mean)
+    assert growing["seasonal_naive_mase"].tolist() == [1.0] * 4
+    # Flat mean is 17 against actuals 13..25: errors 4, 2, 0, 2, 4, 6, 8 average 26/7.
+    assert growing["prophet_mase"].tolist() == [3.714] * 4
 
 
 def test_plot_mape_distribution_writes_png(tmp_path):

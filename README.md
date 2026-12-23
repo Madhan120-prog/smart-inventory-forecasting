@@ -109,7 +109,7 @@ pip install -r requirements.txt
 pytest                      # unit tests for forecast.py (Prophet test skips if not installed)
 jupyter notebook notebooks/ # open the forecasting notebooks
 ```
-Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`, `wape`,
+Reusable logic lives in `forecast.py` (`fit_forecast`, `summarize_change`, `top_n_items`, `mape`, `wape`, `mase`,
 `poisson_wape_floor`, `add_noise_floor`).
 
 ---
@@ -210,6 +210,12 @@ median WAPE **12.2% → 11.5%**, median MAPE 13.2% → 12.1%, and still 500/500 
 noise floor (`python scripts/noise_floor.py --input outputs/backtest_mape_monthly_multiplicative.csv`), the median
 ratio falls from **1.10× to 1.04×** (481 of 500 series within 1.2×; 1.17× → 1.08× on the 20 busiest series), so most
 of the gap above pure noise is gone.
+
+**A score you can compare across products: MASE.** `mase` divides the forecast's average miss by the average miss of
+"same as this weekday last week" on the training data, so below 1.0 beats that reference. With monthly steps the median is
+**0.72** (0.77 for plain Prophet, 1.36 for the seasonal-naive baseline over the same 90 days), and all 500 series are below
+1.0 (worst: 0.93). Unlike WAPE, it isn't tied to sales volume (Spearman ρ = −0.02 vs −0.94), so slow and fast sellers
+can be compared directly: Prophet improves on "last week" by about the same factor for both.
 
 ---
 

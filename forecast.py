@@ -201,6 +201,27 @@ def wape(actual: pd.Series, predicted: pd.Series) -> float:
     return float((actual - predicted).abs().sum() / total * 100)
 
 
+def mase(actual: pd.Series, predicted: pd.Series, history: pd.Series, season: int = 7) -> float:
+    """Mean absolute scaled error: the forecast's MAE divided by a seasonal-naive MAE on ``history``.
+
+    The scale is ``mean(|history[t] - history[t - season]|)``, the average miss when each day is
+    predicted with the value one season earlier. ``history`` must be the training data only, so
+    the holdout can't leak into the scale. Below 1.0 means a smaller miss than that reference.
+
+    The reference always looks just one season back, so it is stricter than a seasonal-naive
+    forecast that repeats the last week over a long holdout. That baseline can score above 1.0.
+    """
+    if season < 1:
+        raise ValueError(f"season must be at least 1, got {season}")
+    if len(history) <= season:
+        raise ValueError(f"mase needs more than {season} history points, got {len(history)}")
+    values = history.reset_index(drop=True)
+    scale = float((values - values.shift(season)).abs().mean())
+    if scale == 0:
+        raise ValueError("mase is undefined when history repeats exactly every season")
+    return float((actual - predicted).abs().mean() / scale)
+
+
 def poisson_mad(lam: float) -> float:
     """Mean absolute deviation ``E|Y - lam|`` of a Poisson(``lam``) variable.
 
@@ -348,6 +369,14 @@ def backtest_baseline_mape(df: pd.DataFrame, holdout: int = 90, season: int = 7)
     return mape(*_baseline_holdout(df, holdout, season))
 
 
+def _mase_or_nan(actual: pd.Series, predicted: pd.Series, history: pd.Series, season: int) -> float:
+    """:func:`mase`, or NaN if undefined, so one flat series can't stop a run over hundreds."""
+    try:
+        return round(mase(actual, predicted, history, season), 3)
+    except ValueError:
+        return math.nan
+
+
 def backtest_all(
     data: pd.DataFrame,
     holdout: int = 90,
@@ -366,8 +395,9 @@ def backtest_all(
 
     Returns:
         One row per series: ``store``, ``item``, ``prophet_mape``, ``seasonal_naive_mape``,
-        ``prophet_wape``, ``seasonal_naive_wape`` and ``winner`` (decided on MAPE, as in
-        ``outputs/baseline_comparison.csv``).
+        ``prophet_wape``, ``seasonal_naive_wape``, ``prophet_mase``, ``seasonal_naive_mase`` and
+        ``winner`` (decided on MAPE, as in ``outputs/baseline_comparison.csv``). The MASE columns
+        are NaN where :func:`mase` is undefined, e.g. training sales that repeat exactly.
     """
     pairs = data[["store", "item"]].drop_duplicates().sort_values(["store", "item"])
     if limit is not None:
@@ -377,6 +407,7 @@ def backtest_all(
         series = select_series(data, int(store), int(item))
         model_actual, model_pred = _model_holdout(series, holdout, forecaster)
         base_actual, base_pred = _baseline_holdout(series, holdout, season)
+        history = holdout_split(series, holdout)[0]["sales"]
         model_mape = mape(model_actual, model_pred)
         baseline_mape = mape(base_actual, base_pred)
         rows.append(
@@ -387,11 +418,14 @@ def backtest_all(
                 "seasonal_naive_mape": round(baseline_mape, 2),
                 "prophet_wape": round(wape(model_actual, model_pred), 2),
                 "seasonal_naive_wape": round(wape(base_actual, base_pred), 2),
+                "prophet_mase": _mase_or_nan(model_actual, model_pred, history, season),
+                "seasonal_naive_mase": _mase_or_nan(base_actual, base_pred, history, season),
                 "winner": "prophet" if model_mape < baseline_mape else "seasonal_naive",
             }
         )
     columns = [
-        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape", "winner",
+        "store", "item", "prophet_mape", "seasonal_naive_mape", "prophet_wape", "seasonal_naive_wape",
+        "prophet_mase", "seasonal_naive_mase", "winner",
     ]
     return pd.DataFrame(rows, columns=columns)
 
