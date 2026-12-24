@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-23._
+_Last updated by the weekly review routine: 2026-12-24._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -192,13 +192,17 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       it is the metric to use when comparing products. README updated. 5 new test cases.
       Tests: 43 passed with Prophet; ruff and mypy clean.
 
-## Weekly review (2026-12-23)
-- **Progress since 2026-12-22:** `mase` built, tested and run on all 500 series (see the last "Done" item). No new
-  commits in the other Python repos checked.
-- **Health check today (Prophet installed):** 43 passed, 0 skipped; `ruff check .` and `mypy` clean; 0 behind `main`.
+## Weekly review (2026-12-24)
+- **Progress since 2026-12-23:** no new commits here or in the other public Python repos checked. Over the past week:
+  `mase` added and run on all 500 series, and the deprecated `dt.weekday` replaced.
+- **Health check today (Prophet installed):** 43 passed, 0 skipped; `ruff check .` and `mypy` clean; latest CI run green;
+  0 behind `main`.
 - **Stalled, in order of what to do first:**
   1. This repo: `feat/forecast-module` is finished but unmerged, with no PR ever opened.
   2. `tigermind`: `ci-unit-tests` (7 commits, 2026-12-03) and `typed-guardrails` (3 commits, 2026-12-08) are not in `main`.
+     Each merges cleanly alone, but together they conflict in `backend/tests/test_guardrails.py`. Merge `ci-unit-tests` first,
+     then resolve by keeping the `typed-guardrails` version (same file plus one extra test). `ci-unit-tests` already
+     contains `phase-5-eval-ci` and the `tests-chunk` changes, so those two need no separate merge.
   3. `integrated-patient-system`: `feature/v5-new-version` is 47 commits ahead of `main` (last commit 2026-12-03).
   4. `AmEx-Credit-Risk-Model` and `Customer-Churn-Analysis`: one notebook each, no tests or `requirements.txt`; untouched since
      2026-01-12 and 2025-09-26. Good candidates for the next project after this one merges.
@@ -216,8 +220,10 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 > - Backtests all 500 store-item series: Prophet beats seasonal naive on 500/500.
 > - Multiplicative month-of-year steps are the new default: median WAPE 12.2% → 11.5%, 1.04× the Poisson noise floor, MASE below 1.0 on 500/500.
 > - README: real charts, "Why monthly steps?" section, how to run.
+>
+> Closes #1
 
-## Earlier weekly reviews (2026-12-13 to 2026-12-22, condensed)
+## Earlier weekly reviews (2026-12-13 to 2026-12-23, condensed)
 - 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
 - 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
 - 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
@@ -226,11 +232,12 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 - 12-20: no changes; health check passed.
 - 12-21: no changes; dropped the redundant `load_series` step (`select_series` already does it), added the `mase` spec.
 - 12-22: replaced the deprecated `dt.weekday`; health check passed.
+- 12-23: added `mase` and re-ran the three 500-series backtests with it.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-23; the branch fast-forwards cleanly and the PR text is ready above.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-24; the branch fast-forwards cleanly and the PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
@@ -243,6 +250,7 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 ## Housekeeping
 - [ ] Decide whether the 17 MB `data/train.csv` stays in git (or `.gitignore` it and add a download note)
 - [ ] Delete the five stale weekly-plan branches listed above
+- [ ] Issue #1 still shows the November plan, which is finished except for the merge. `Closes #1` in the PR text closes it on merge.
 
 ## Later
 - [ ] Turn on ruff for the notebooks too (fix the unused `numpy` import and duplicate imports in the automobile notebook)
