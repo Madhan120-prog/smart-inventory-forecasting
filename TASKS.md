@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-24._
+_Last updated by the weekly review routine: 2026-12-25._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -192,11 +192,21 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       it is the metric to use when comparing products. README updated. 5 new test cases.
       Tests: 43 passed with Prophet; ruff and mypy clean.
 
-## Weekly review (2026-12-24)
-- **Progress since 2026-12-23:** no new commits here or in the other public Python repos checked. Over the past week:
-  `mase` added and run on all 500 series, and the deprecated `dt.weekday` replaced.
-- **Health check today (Prophet installed):** 43 passed, 0 skipped; `ruff check .` and `mypy` clean; latest CI run green;
-  0 behind `main`.
+- [x] `01_automobile_demand_forecast.ipynb` now imports `forecast.py` too (2026-12-25). New `select_product(data, product)`
+      (daily `date`/`sales` totals over regions); the notebook uses it with `fit_forecast` and `summarize_change`, reads and
+      writes `../data/` and `../outputs/`, and was re-run top to bottom. `sales_data.csv` and `product_demand_summary.csv`
+      are unchanged.
+      **Bug found and fixed:** the committed `Brake Pads_forecast.csv` actually held the *Air Filter* forecast (exact match).
+      The old notebook reused the name `forecast` in its all-products loop, and the save cell had been run after it. The file
+      and the README's `brake_pads_forecast.png` are regenerated (30-day mean 384.9 -> 418.7, which matches the summary), and
+      `test_brake_pads_forecast_file_matches_summary` fails on the old file.
+      Ruff now lints the notebooks as well. Tests: 45 passed with Prophet; ruff and mypy clean.
+
+## Weekly review (2026-12-25)
+- **Progress since 2026-12-24:** automobile notebook moved onto `forecast.py`, wrong Brake Pads forecast file fixed (above).
+  Earlier this week: `mase` added and run on all 500 series, and the deprecated `dt.weekday` replaced.
+- **Health check today (Prophet installed):** 45 passed, 0 skipped; `ruff check .` and `mypy` clean; 0 behind `main`.
+  No pushes to the other portfolio repos since 2026-12-20.
 - **Stalled, in order of what to do first:**
   1. This repo: `feat/forecast-module` is finished but unmerged, with no PR ever opened.
   2. `tigermind`: `ci-unit-tests` (7 commits, 2026-12-03) and `typed-guardrails` (3 commits, 2026-12-08) are not in `main`.
@@ -216,14 +226,14 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 
 **Body:**
 > - Moves the forecasting logic out of the notebooks into `forecast.py` (typed, mypy-checked); both notebooks import it.
-> - Adds pytest (43 tests with Prophet) plus a GitHub Actions workflow running pytest, ruff and mypy.
+> - Adds pytest (45 tests with Prophet) plus a GitHub Actions workflow running pytest, ruff and mypy.
 > - Backtests all 500 store-item series: Prophet beats seasonal naive on 500/500.
 > - Multiplicative month-of-year steps are the new default: median WAPE 12.2% → 11.5%, 1.04× the Poisson noise floor, MASE below 1.0 on 500/500.
 > - README: real charts, "Why monthly steps?" section, how to run.
 >
 > Closes #1
 
-## Earlier weekly reviews (2026-12-13 to 2026-12-23, condensed)
+## Earlier weekly reviews (2026-12-13 to 2026-12-24, condensed)
 - 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
 - 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
 - 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
@@ -233,12 +243,18 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 - 12-21: no changes; dropped the redundant `load_series` step (`select_series` already does it), added the `mase` spec.
 - 12-22: replaced the deprecated `dt.weekday`; health check passed.
 - 12-23: added `mase` and re-ran the three 500-series backtests with it.
+- 12-24: no code changes; worked out the `tigermind` merge order.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-24; the branch fast-forwards cleanly and the PR text is ready above.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-25; the branch fast-forwards cleanly and the PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
+- [ ] **Reword two README lines (5 min, before merging).** Part 1's "Key Insights" says Brake Pads and Car Batteries "showed
+      strong seasonality patterns, likely linked to service cycles", but that data is `np.random.randint(10, 200)` over 3 months,
+      so it has no seasonality, and the chart caption just below says so. Suggested: "The data is random by design, so Prophet
+      correctly finds no strong pattern; this part shows the workflow, and Part 2 has the real findings." The "Top 5 items" line
+      also covers all 5 products, so it isn't a ranking.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
       the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in
@@ -251,6 +267,3 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 - [ ] Decide whether the 17 MB `data/train.csv` stays in git (or `.gitignore` it and add a download note)
 - [ ] Delete the five stale weekly-plan branches listed above
 - [ ] Issue #1 still shows the November plan, which is finished except for the merge. `Closes #1` in the PR text closes it on merge.
-
-## Later
-- [ ] Turn on ruff for the notebooks too (fix the unused `numpy` import and duplicate imports in the automobile notebook)

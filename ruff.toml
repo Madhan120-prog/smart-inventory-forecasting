@@ -1,7 +1,6 @@
-# Lint the tested Python code. The exploratory notebooks are excluded for now.
+# Lints the Python code and the notebooks.
 line-length = 120
 target-version = "py312"
-extend-exclude = ["notebooks"]
 
 [lint]
 select = ["E", "F", "I"]

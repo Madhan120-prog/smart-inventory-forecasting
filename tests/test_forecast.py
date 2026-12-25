@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -214,6 +216,23 @@ def test_select_series_rejects_unknown_pair():
 
     with pytest.raises(ValueError):
         select_series(_store_data(), store=3, item=1)
+
+
+def test_select_product_sums_regions_per_day():
+    from forecast import select_product
+
+    data = pd.DataFrame(
+        {
+            "Date": ["2024-07-02", "2024-07-01", "2024-07-01", "2024-07-01"],
+            "Product": ["Brake Pads", "Brake Pads", "Brake Pads", "Oil Filter"],
+            "Region": ["East", "East", "West", "East"],
+            "Units_Sold": [5, 10, 20, 99],
+        }
+    )
+    out = select_product(data, "Brake Pads")
+    assert out.to_dict("list") == {"date": ["2024-07-01", "2024-07-02"], "sales": [30, 5]}
+    with pytest.raises(ValueError, match="Wiper"):
+        select_product(data, "Wiper")
 
 
 def test_build_forecast_summary_with_stub_forecaster():
@@ -507,3 +526,11 @@ def test_residual_profile_rejects_empty():
 
     with pytest.raises(ValueError):
         residual_profile(pd.DataFrame(columns=["date", "weekday", "residual"]))
+
+
+def test_brake_pads_forecast_file_matches_summary():
+    # The saved file once held the Air Filter forecast because notebook cells were run out of order.
+    outputs = Path(__file__).resolve().parent.parent / "outputs"
+    forecast = pd.read_csv(outputs / "Brake Pads_forecast.csv")
+    summary = pd.read_csv(outputs / "product_demand_summary.csv").set_index("Product")
+    assert forecast["yhat"].tail(30).mean() == pytest.approx(summary.loc["Brake Pads", "Forecasted_Sales"], abs=0.01)

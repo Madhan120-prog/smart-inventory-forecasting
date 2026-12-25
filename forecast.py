@@ -143,6 +143,18 @@ def select_series(data: pd.DataFrame, store: int, item: int) -> pd.DataFrame:
     return data.loc[mask, ["date", "sales"]].sort_values("date").reset_index(drop=True)
 
 
+def select_product(data: pd.DataFrame, product: str) -> pd.DataFrame:
+    """Return daily ``date``/``sales`` totals for one product, summed over regions.
+
+    ``data`` has the columns of ``data/sales_data.csv``: ``Date``, ``Product``, ``Region``, ``Units_Sold``.
+    """
+    rows = data[data["Product"] == product]
+    if rows.empty:
+        raise ValueError(f"no rows for product={product!r}")
+    daily = rows.groupby("Date")["Units_Sold"].sum()
+    return daily.rename("sales").rename_axis("date").reset_index()
+
+
 def build_forecast_summary(
     data: pd.DataFrame,
     store: int,
