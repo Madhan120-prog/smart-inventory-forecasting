@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-25._
+_Last updated by the weekly review routine: 2026-12-26._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -202,11 +202,18 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       `test_brake_pads_forecast_file_matches_summary` fails on the old file.
       Ruff now lints the notebooks as well. Tests: 45 passed with Prophet; ruff and mypy clean.
 
-## Weekly review (2026-12-25)
-- **Progress since 2026-12-24:** automobile notebook moved onto `forecast.py`, wrong Brake Pads forecast file fixed (above).
-  Earlier this week: `mase` added and run on all 500 series, and the deprecated `dt.weekday` replaced.
-- **Health check today (Prophet installed):** 45 passed, 0 skipped; `ruff check .` and `mypy` clean; 0 behind `main`.
-  No pushes to the other portfolio repos since 2026-12-20.
+- [x] Plain `pytest` works, and README Part 1 matches its data (2026-12-26).
+      **Bug fixed:** the README says to run `pytest`, but that failed with `ModuleNotFoundError: No module named 'forecast'`.
+      CI and earlier health checks missed it because they ran `python -m pytest`, which adds the repo root to the path.
+      New `pytest.ini` sets `pythonpath = .`, and CI now runs plain `pytest` so the documented command is the tested one.
+      Part 1's "Key Insights" no longer claims seasonality in random data or a "top 5" that covers all five products;
+      the column list now includes `Region`, and the folder tree lists `residuals.py` and `monthly_losers.py`.
+
+## Weekly review (2026-12-26)
+- **Progress since 2026-12-25:** plain `pytest` fixed and README Part 1 corrected (above). Earlier this week: `mase` on all
+  500 series, the deprecated `dt.weekday` replaced, the automobile notebook moved onto `forecast.py`, wrong Brake Pads file fixed.
+- **Health check today (Prophet installed):** 45 passed, 0 skipped; `ruff check .` and `mypy` clean; 0 behind `main`; no PR open.
+  No pushes to the other portfolio repos since 2026-12-20, so their entries below are carried over, not re-checked.
 - **Stalled, in order of what to do first:**
   1. This repo: `feat/forecast-module` is finished but unmerged, with no PR ever opened.
   2. `tigermind`: `ci-unit-tests` (7 commits, 2026-12-03) and `typed-guardrails` (3 commits, 2026-12-08) are not in `main`.
@@ -233,7 +240,7 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 >
 > Closes #1
 
-## Earlier weekly reviews (2026-12-13 to 2026-12-24, condensed)
+## Earlier weekly reviews (2026-12-13 to 2026-12-25, condensed)
 - 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
 - 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
 - 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
@@ -244,17 +251,13 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 - 12-22: replaced the deprecated `dt.weekday`; health check passed.
 - 12-23: added `mase` and re-ran the three 500-series backtests with it.
 - 12-24: no code changes; worked out the `tigermind` merge order.
+- 12-25: automobile notebook moved onto `forecast.py`; Brake Pads forecast file fixed.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-25; the branch fast-forwards cleanly and the PR text is ready above.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-26; the branch fast-forwards cleanly and the PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
-- [ ] **Reword two README lines (5 min, before merging).** Part 1's "Key Insights" says Brake Pads and Car Batteries "showed
-      strong seasonality patterns, likely linked to service cycles", but that data is `np.random.randint(10, 200)` over 3 months,
-      so it has no seasonality, and the chart caption just below says so. Suggested: "The data is random by design, so Prophet
-      correctly finds no strong pattern; this part shows the workflow, and Part 2 has the real findings." The "Top 5 items" line
-      also covers all 5 products, so it isn't a ranking.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
       the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in

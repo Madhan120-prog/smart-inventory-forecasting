@@ -33,7 +33,8 @@ The idea was to help a retailer predict **which automobile components are likely
 - **Type:** Custom synthetic dataset created for experimentation.  
 - **Columns:**  
   - `Date` — Daily sales date  
-  - `Product` — Item name (e.g., Brake Pad, Spark Plug)  
+  - `Product` — Item name (e.g., Brake Pads, Spark Plug)  
+  - `Region` — Sales region (East, West, North, South)  
   - `Units_Sold` — Number of units sold per day  
 
 ### ⚙️ Approach  
@@ -43,9 +44,9 @@ The idea was to help a retailer predict **which automobile components are likely
 - Calculated % change between recent and forecasted periods to identify stock risks.
 
 ### 📈 Key Insights  
-- **Brake Pads and Car Batteries** showed strong seasonality patterns, likely linked to service cycles.  
-- The forecast visualization helped identify which products might face a **demand spike** or **drop** soon.  
-- Top 5 items with highest predicted demand were visualized using bar charts.
+- The data is random by design (three months of random daily counts), so there is no real seasonality or service cycle to find. This part shows the workflow; the real findings are in Part 2.  
+- Comparing each product's past and forecasted average shows how a **demand spike** or **drop** would be flagged (`outputs/product_demand_summary.csv`).  
+- Predicted demand for all five products is compared in a bar chart.
 
 ### 🖼️ Sample Output  
 ![Brake Pads forecast](outputs/brake_pads_forecast.png)  
@@ -242,9 +243,11 @@ smart-inventory-forecasting/
 │   ├── backtest_all.py          # the same backtest on all 500 series (--monthly for month steps)
 │   ├── compare_baseline.py      # Prophet vs seasonal-naive backtest
 │   ├── holiday_effect.py        # plain vs holidays vs monthly steps on 50 series
+│   ├── monthly_losers.py        # the 64 series where monthly steps did worse
 │   ├── noise_floor.py           # Prophet WAPE vs the Poisson noise floor
 │   ├── plot_forecasts.py        # renders the forecast charts in outputs/
 │   ├── plot_mape.py             # renders the MAPE histogram from backtest_mape.csv
+│   └── residuals.py             # holdout residual check behind the "pattern or noise?" section
 ├── tests/
 │   └── test_forecast.py
 ├── data/
@@ -270,6 +273,7 @@ smart-inventory-forecasting/
 │   ├── store1_item15_forecast.png
 │   ├── store1_top5_forecast_summary.csv
 │   └── wape_vs_noise_floor.png
+├── pytest.ini                   # lets plain `pytest` find forecast.py
 ├── requirements.txt             # pinned versions
 ├── TASKS.md
 └── README.md
