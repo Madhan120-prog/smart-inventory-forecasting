@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-28._
+_Last updated by the weekly review routine: 2026-12-30._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -209,11 +209,16 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       Part 1's "Key Insights" no longer claims seasonality in random data or a "top 5" that covers all five products;
       the column list now includes `Region`, and the folder tree lists `residuals.py` and `monthly_losers.py`.
 
-## Weekly review (2026-12-28)
-- **Progress since 2026-12-26:** no code changes. The dashboard step now has a full spec (below), which also corrects the
-  results file it should read.
-- **Health check today (Prophet installed):** 45 passed; `ruff check .` and `mypy` clean; CI green on the last push;
-  0 behind `main`; no PR open. The `tigermind` and `integrated-patient-system` entries below were re-checked and still hold.
+- [x] `top_n_items` fixed and `series_scorecard` added (2026-12-30).
+      **Bug fixed:** `top_n_items(summary)` raised `KeyError: 'forecasted_sales'` on `build_forecast_summary` output, whose
+      column is `Forecasted Sales`. The old test used a made-up column name, so it never noticed. The default now matches,
+      and a new test chains the two functions. `series_scorecard(results, store, item)` returns `wape`, `mase` and
+      `floor_ratio` for one series. Tests: 47 passed with Prophet; ruff and mypy clean.
+
+## Weekly review (2026-12-30)
+- **Progress since 2026-12-28:** the `top_n_items` fix and `series_scorecard` (above), which was piece 1 of the dashboard.
+- **Health check today (Prophet installed):** 47 passed; `ruff check .` and `mypy` clean; 0 behind `main`; no PR open.
+  No new commits on the `tigermind` or `integrated-patient-system` branches below.
 - **Stalled, in order of what to do first:**
   1. This repo: `feat/forecast-module` is finished but unmerged, with no PR ever opened.
   2. `tigermind`: `ci-unit-tests` (7 commits, 2026-12-03) and `typed-guardrails` (3 commits, 2026-12-08) are not in `main`.
@@ -224,7 +229,7 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
   4. `AmEx-Credit-Risk-Model` and `Customer-Churn-Analysis`: one notebook each, no tests or `requirements.txt`; untouched since
      2026-01-12 and 2025-09-26. Good candidates for the next project after this one merges.
 - **This week's focus:** (1) open and merge the PR with the text below; (2) on a fresh branch off the merged `main`,
-  start the Streamlit dashboard (see "Next step").
+  build the Streamlit dashboard's `app.py` (see "Next step").
 
 ### Ready-to-paste PR
 Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main...feat/forecast-module?expand=1
@@ -233,14 +238,14 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 
 **Body:**
 > - Moves the forecasting logic out of the notebooks into `forecast.py` (typed, mypy-checked); both notebooks import it.
-> - Adds pytest (45 tests with Prophet) plus a GitHub Actions workflow running pytest, ruff and mypy.
+> - Adds pytest (47 tests with Prophet) plus a GitHub Actions workflow running pytest, ruff and mypy.
 > - Backtests all 500 store-item series: Prophet beats seasonal naive on 500/500.
 > - Multiplicative month-of-year steps are the new default: median WAPE 12.2% → 11.5%, 1.04× the Poisson noise floor, MASE below 1.0 on 500/500.
 > - README: real charts, "Why monthly steps?" section, how to run.
 >
 > Closes #1
 
-## Earlier weekly reviews (2026-12-13 to 2026-12-26, condensed)
+## Earlier weekly reviews (2026-12-13 to 2026-12-28, condensed)
 - 12-13: residual check → holidays (no help) → monthly steps (median WAPE 12.2% → 11.5% on all 500 series).
 - 12-14: `yearly_off` checked on all 500 series: tiny gain (~0.1 WAPE points), default left unchanged.
 - 12-15: the 64 series where monthly steps did worse turned out to be noise. Accuracy work closed.
@@ -253,26 +258,25 @@ Link: https://github.com/Madhan120-prog/smart-inventory-forecasting/compare/main
 - 12-24: no code changes; worked out the `tigermind` merge order.
 - 12-25: automobile notebook moved onto `forecast.py`; Brake Pads forecast file fixed.
 - 12-26: plain `pytest` fixed; README Part 1 corrected.
+- 12-28: no code changes; wrote the dashboard spec.
 
 ## Next step (pick this up first)
 - [ ] **Open a PR from `feat/forecast-module` into `main` and merge it.** This is still the blocker (carried over
       since October): `main` hasn't changed since 2025-11-10, so none of the module, tests or results show on the public repo.
-      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-28; the branch fast-forwards cleanly and the PR text is ready above.)
+      Takes ~5 minutes: review the diff on GitHub, then merge. (Still not opened as of 2026-12-30; the branch fast-forwards cleanly and the PR text is ready above.)
       The PR now gets a green/red CI check, so you can see the tests pass before merging.
 - [ ] **Decide on `yearly_off` (5 min).** On all 500 series it is better on 348/500 but only by ~0.1 WAPE points, and the
       median is flat (11.51% vs 11.50%). Recommendation: adopt it for simplicity (one fewer overlapping component; month steps carry
       the yearly shape), *or* keep the current default and call accuracy done. If adopting: add `yearly_seasonality=False` in
       `fit_monthly_forecast`, update its docstring numbers, re-run the notebook and `scripts/plot_forecasts.py`, and check the
       components chart has no yearly panel. Either way, stop tuning: the ratio to the Poisson noise floor is already 1.04×.
-- [ ] **Then: Streamlit dashboard, on a new branch off the merged `main`.** Two pieces:
-  1. `series_scorecard(results, store, item) -> dict[str, float]` in `forecast.py`: the WAPE, MASE and noise-floor ratio
-     for one series, raising `ValueError` if the pair is missing. Test it with a small hand-made DataFrame (no Prophet needed).
-     Read `outputs/noise_floor_monthly_multiplicative.csv`, **not** `outputs/noise_floor.csv` as this list used to say:
-     that file scores plain Prophet, but the dashboard will show `fit_monthly_forecast`, the default.
-  2. `app.py`: store and item pickers, the `plot_forecast` chart, the scorecard, and a top-5 table for the store
-     (`build_forecast_summary` + `top_n_items`). One fit takes about 0.6 s, so the 50-item table needs roughly 30 s: wrap it
-     in `st.cache_data` and run it from a button. `plot_forecast` only writes a file, so save to a temp path and use `st.image`.
-  - **Done when:** the new test passes in CI, `streamlit run app.py` works from the repo root, `streamlit` is pinned in
+- [ ] **Then: Streamlit dashboard, on a new branch off the merged `main`.**
+  - Scores: `series_scorecard(results, store, item)` is ready. Pass it `outputs/noise_floor_monthly_multiplicative.csv`,
+    **not** `outputs/noise_floor.csv` (that one scores plain Prophet, not the default model).
+  - `app.py`: store and item pickers, the `plot_forecast` chart, the scorecard, and a top-5 table for the store
+    (`build_forecast_summary` + `top_n_items`). One fit takes about 0.6 s, so the 50-item table needs roughly 30 s: wrap it
+    in `st.cache_data` and run it from a button. `plot_forecast` only writes a file, so save to a temp path and use `st.image`.
+  - **Done when:** `streamlit run app.py` works from the repo root, `streamlit` is pinned in
     `requirements.txt`, and the README has a run line and a screenshot.
 
 ## Housekeeping

@@ -190,8 +190,11 @@ def build_forecast_summary(
     return summary.sort_values("Change", ascending=False).reset_index(drop=True)
 
 
-def top_n_items(summary: pd.DataFrame, n: int = 5, by: str = "forecasted_sales") -> pd.DataFrame:
-    """Return the ``n`` rows of ``summary`` with the largest ``by`` value, descending."""
+def top_n_items(summary: pd.DataFrame, n: int = 5, by: str = "Forecasted Sales") -> pd.DataFrame:
+    """Return the ``n`` rows of ``summary`` with the largest ``by`` value, descending.
+
+    The default ``by`` is a column of :func:`build_forecast_summary`'s output.
+    """
     return summary.sort_values(by=by, ascending=False).head(n).reset_index(drop=True)
 
 
@@ -285,6 +288,22 @@ def add_noise_floor(results: pd.DataFrame, data: pd.DataFrame, holdout: int = 90
     out["poisson_wape_floor"] = floors
     out["prophet_wape_over_floor"] = (out["prophet_wape"] / out["poisson_wape_floor"]).round(2)
     return out
+
+
+def series_scorecard(results: pd.DataFrame, store: int, item: int) -> dict[str, float]:
+    """Return one series' ``wape``, ``mase`` and ``floor_ratio`` from saved backtest results.
+
+    ``results`` is :func:`add_noise_floor` output. For the default model, read
+    ``outputs/noise_floor_monthly_multiplicative.csv``. ``mase`` can be NaN (see :func:`backtest_all`).
+    """
+    columns = {"wape": "prophet_wape", "mase": "prophet_mase", "floor_ratio": "prophet_wape_over_floor"}
+    missing = {"store", "item", *columns.values()} - set(results.columns)
+    if missing:
+        raise ValueError(f"results is missing columns: {sorted(missing)}")
+    rows = results[(results["store"] == store) & (results["item"] == item)]
+    if rows.empty:
+        raise ValueError(f"no results for store={store}, item={item}")
+    return {name: float(rows[column].iloc[0]) for name, column in columns.items()}
 
 
 def holdout_split(df: pd.DataFrame, holdout: int = 90) -> tuple[pd.DataFrame, pd.DataFrame]:

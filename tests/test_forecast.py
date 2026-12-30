@@ -7,9 +7,43 @@ from forecast import mape, summarize_change, top_n_items
 
 
 def test_top_n_items_orders_descending_and_limits():
-    summary = pd.DataFrame({"item": [1, 2, 3, 4], "forecasted_sales": [10.0, 40.0, 30.0, 20.0]})
+    summary = pd.DataFrame({"item": [1, 2, 3, 4], "Forecasted Sales": [10.0, 40.0, 30.0, 20.0]})
     top = top_n_items(summary, n=2)
     assert list(top["item"]) == [2, 3]
+
+
+def test_top_n_items_works_on_build_forecast_summary_output():
+    from forecast import build_forecast_summary
+
+    dates = pd.date_range("2020-01-01", periods=10)
+    data = pd.concat(
+        [pd.DataFrame({"store": 1, "item": i, "date": dates, "sales": 10.0 * i}) for i in (1, 2, 3)]
+    )
+
+    def repeat_mean(history: pd.DataFrame, periods: int) -> pd.DataFrame:
+        return pd.DataFrame({"yhat": [history["sales"].mean()] * periods})
+
+    summary = build_forecast_summary(data, store=1, items=[1, 2, 3], periods=5, forecaster=repeat_mean)
+    assert list(top_n_items(summary, n=2)["Item ID"]) == [3, 2]
+
+
+def test_series_scorecard_picks_the_matching_row():
+    from forecast import series_scorecard
+
+    results = pd.DataFrame(
+        {
+            "store": [1, 1, 2],
+            "item": [1, 2, 1],
+            "prophet_wape": [10.0, 20.0, 30.0],
+            "prophet_mase": [0.7, 0.8, 0.9],
+            "prophet_wape_over_floor": [1.0, 1.1, 1.2],
+        }
+    )
+    assert series_scorecard(results, store=2, item=1) == {"wape": 30.0, "mase": 0.9, "floor_ratio": 1.2}
+    with pytest.raises(ValueError, match="store=2, item=2"):
+        series_scorecard(results, store=2, item=2)
+    with pytest.raises(ValueError, match="prophet_mase"):
+        series_scorecard(results.drop(columns="prophet_mase"), store=1, item=1)
 
 
 def test_summarize_change():
