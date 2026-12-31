@@ -1,6 +1,6 @@
 # Smart Inventory Forecasting: Task List
 
-_Last updated by the weekly review routine: 2026-12-30._
+_Last updated by the weekly review routine: 2026-12-31._
 
 This file replaces the separate weekly-plan branches (`weekly-plan-2026-10-20`,
 `weekly/forecasting-next-steps`, `weekly/next-steps`, `claude/weekly-python-review`,
@@ -214,6 +214,16 @@ so they can be deleted. Track everything here on `feat/forecast-module`.
       column is `Forecasted Sales`. The old test used a made-up column name, so it never noticed. The default now matches,
       and a new test chains the two functions. `series_scorecard(results, store, item)` returns `wape`, `mase` and
       `floor_ratio` for one series. Tests: 47 passed with Prophet; ruff and mypy clean.
+
+## Weekly review (2026-12-31)
+- **No code changes here.** Health check: 47 passed with Prophet, ruff and mypy clean, still 0 behind `main`, still no PR.
+- **Focus moved to `Customer-Churn-Analysis`**, because everything left in this repo waits on the merge. Its task list is an
+  issue in that repo. Main finding: its `Predictions.csv` flags 378 of 411 new customers as churners, probably because of the
+  lifetime `Total_*` columns; without them the model flags 144.
+- **Found in `AmEx-Credit-Risk-Model`:** the train/test split is by monthly row (1,107,082 rows, 91,783 customers), so the same
+  customer appears in both sides and the reported 0.98 test AUC is probably too high. Fix: keep one row per
+  customer, or split with `GroupShuffleSplit` on `customer_ID`. Do this after the churn work.
+- The stalled list, PR text and next steps below still apply.
 
 ## Weekly review (2026-12-30)
 - **Progress since 2026-12-28:** the `top_n_items` fix and `series_scorecard` (above), which was piece 1 of the dashboard.
